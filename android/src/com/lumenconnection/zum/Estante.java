@@ -17,7 +17,7 @@ class Estante extends FrameLayout {
   private static final int FILEIRAS = 5;
   private static class Linha { final int tipo; String texto; Object[] cartas; int pag, de; Linha(int t) { tipo = t; } Linha(int t, String s) { tipo = t; texto = s; } }
 
-  private final Tela t; final Vidro.Atras atras; private final View luz; private final ListView lista; private final Button abre; private final LinearLayout mini; private final Linhas linhas = new Linhas();
+  private final Tela t; final Vidro.Atras atras; private final View luz; private final ListView lista; private final Button abre; private final LinearLayout mini, alto; private final FrameLayout recarrega; private final ImageView seta; private android.animation.ObjectAnimator gira; private final Linhas linhas = new Linhas();
   private List<Linha> ls = new ArrayList<>(); private Pecas p; private int colunas = 2;
   private Acervo.Achados r; private String recado = PADRAO; Obra alvo; private Bitmap cena; private float forma = 1.1f; private String cenaDe = "";
   /** Em que página está cada grupo. Vale até fechar o app. */
@@ -27,21 +27,25 @@ class Estante extends FrameLayout {
   Estante(Tela t) {
     super(t); this.t = t; atras = new Vidro.Atras(t); addView(atras, new LayoutParams(-1, -1)); atras.addView(luz = new View(t), new LayoutParams(-1, -1));
     lista = new ListView(t); Pecas.lista(lista); atras.addView(lista, new LayoutParams(-1, -1)); lista.setAdapter(linhas); lista.setClipToPadding(false);
-    abre = new Button(t); abre.setOnClickListener(v -> t.ajustes.temas()); addView(abre, new LayoutParams(-2, -2, Gravity.TOP | Gravity.END));
+    abre = new Button(t); abre.setOnClickListener(v -> t.ajustes.temas());
+    seta = new ImageView(t); seta.setImageResource(R.drawable.i_recarrega); recarrega = new FrameLayout(t); recarrega.addView(seta, new LayoutParams(-2, -2, Gravity.CENTER)); recarrega.setContentDescription("Procurar arquivos novos"); recarrega.setOnClickListener(v -> recarrega());
+    recarrega.setAccessibilityDelegate(new AccessibilityDelegate() { @Override public void onInitializeAccessibilityNodeInfo(View v, android.view.accessibility.AccessibilityNodeInfo i) { super.onInitializeAccessibilityNodeInfo(v, i); i.setClassName("android.widget.Button"); } });
+    alto = new LinearLayout(t); alto.setGravity(Gravity.CENTER_VERTICAL); alto.addView(recarrega); alto.addView(abre, new LinearLayout.LayoutParams(-2, -2)); addView(alto, new LayoutParams(-2, -2, Gravity.TOP | Gravity.END));
     mini = new LinearLayout(t); mini.setVisibility(GONE); mini.setOnClickListener(v -> { if (alvo != null) t.abre(alvo); }); addView(mini);
     lista.setOnScrollListener(new AbsListView.OnScrollListener() { @Override public void onScrollStateChanged(AbsListView v, int s) { } @Override public void onScroll(AbsListView v, int a, int b, int c) { rolou(); } });
     veste();
   }
   /** A barra com a leitura atual aparece quando o botão do destaque sai da tela. */
   private void rolou() {
-    View v = lista.getChildAt(0); boolean topo = v != null && lista.getFirstVisiblePosition() == 0; abre.setVisibility(topo ? VISIBLE : INVISIBLE); if (topo) abre.setTranslationY(v.getTop());
-    boolean fora = ls.size() > 0 && v != null && (!topo || v.getBottom() < p.px(76)); if (fora != (mini.getVisibility() == VISIBLE)) mini.setVisibility(fora ? VISIBLE : GONE); if (fora) mini.invalidate(); if (topo) abre.invalidate();
+    View v = lista.getChildAt(0); boolean topo = v != null && lista.getFirstVisiblePosition() == 0; alto.setVisibility(topo ? VISIBLE : INVISIBLE); if (topo) alto.setTranslationY(v.getTop());
+    boolean fora = alvo != null && ls.size() > 0 && v != null && (!topo || v.getBottom() < p.px(76)); if (fora != (mini.getVisibility() == VISIBLE)) mini.setVisibility(fora ? VISIBLE : GONE); if (fora) mini.invalidate(); if (topo) { abre.invalidate(); recarrega.invalidate(); }
   }
   /** Cores do tema em tudo que não é linha da lista. */
   void veste() {
     Temas.Cores c = t.cores; p = new Pecas(t, c); boolean solido = t.estado.n("vidro", 0) == 1; luz.setBackground(new Temas.Fundo(c.fundo, p.dens, true)); lista.setPadding(0, 0, 0, p.px(104));
     abre.setText("Ajustes"); p.veste(abre, false); abre.setBackground(p.toca(new Vidro(abre, solido ? null : atras, solido ? c.solido : c.vidro, p.px(24), c), p.px(24)));
-    int lado = Math.max(p.px(20), (t.largura() - p.px(1040)) / 2); LayoutParams l = (LayoutParams) abre.getLayoutParams(); l.topMargin = p.px(16); l.rightMargin = lado; abre.setLayoutParams(l);
+    int lado = Math.max(p.px(20), (t.largura() - p.px(1040)) / 2); LayoutParams l = (LayoutParams) alto.getLayoutParams(); l.topMargin = p.px(16); l.rightMargin = lado; alto.setLayoutParams(l);
+    seta.setImageTintList(ColorStateList.valueOf(c.ink)); recarrega.setBackground(p.toca(new Vidro(recarrega, solido ? null : atras, solido ? c.solido : c.vidro, p.px(24), c), p.px(24))); LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(p.px(48), p.px(48)); rl.rightMargin = p.px(8); recarrega.setLayoutParams(rl);
     l = new LayoutParams(Math.min(t.largura() - p.px(24), p.px(560)), p.px(68), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL); l.bottomMargin = p.px(12); mini.setLayoutParams(l); mini.setPadding(p.px(8), p.px(8), p.px(8), p.px(8)); mini.setGravity(Gravity.CENTER_VERTICAL);
     mini.setBackground(p.toca(new Vidro(mini, solido ? null : atras, solido ? c.solido : c.vidro, p.px(34), c), p.px(34))); montaMini(); linhas.notifyDataSetChanged();
   }
@@ -53,22 +57,32 @@ class Estante extends FrameLayout {
   private String onde() { if (alvo.temNomes()) return alvo.lugar(t.estado.terminou(alvo.id) ? 0 : Math.min(alvo.n - 1, t.estado.ve(alvo.id).optInt("pag"))); return alvo.parte() + " " + (t.estado.terminou(alvo.id) ? 1 : t.estado.ve(alvo.id).optInt("pag") + 1) + " de " + alvo.n; }
   private String acao() { return t.estado.terminou(alvo.id) ? "Ler de novo" : t.estado.comecou(alvo.id) ? "Continuar" : "Começar a ler"; }
 
+  /** O botão ao lado de Ajustes: percorre o celular de novo e conta o que mudou. */
+  private void recarrega() {
+    if (!t.temAcesso()) { t.pedeAcesso(); return; } if (gira != null) return; Set<String> antes = new HashSet<>(); for (Obra o : t.obras) antes.add(o.id); boolean sabia = r != null; long quando = System.currentTimeMillis();
+    gira = android.animation.ObjectAnimator.ofFloat(seta, ROTATION, 0, 360); gira.setDuration(900); gira.setRepeatCount(android.animation.ValueAnimator.INFINITE); gira.setInterpolator(new android.view.animation.LinearInterpolator()); gira.start(); recarrega.setContentDescription("Procurando arquivos novos");
+    t.busca(() -> postDelayed(() -> { // uma volta inteira, para dar tempo de ver que procurou
+      gira.cancel(); gira = null; seta.setRotation(0); recarrega.setContentDescription("Procurar arquivos novos"); int n = 0; for (Obra o : t.obras) if (!antes.contains(o.id)) n++;
+      if (!t.lendo()) Toast.makeText(t, r == null || r.erro ? "A busca falhou. Tente de novo." : !sabia ? "Busca terminada." : n == 0 ? "Nenhum arquivo novo." : n == 1 ? "1 arquivo novo na estante." : n + " arquivos novos na estante.", Toast.LENGTH_SHORT).show();
+    }, Math.max(0, 900 - (System.currentTimeMillis() - quando))));
+  }
+
   void recado(String s) { recado = s; linhas.notifyDataSetChanged(); }
   void achou(Acervo.Achados a) { r = a; refaz(); }
 
   /** Remonta as linhas com o que há agora no acervo e no progresso. */
   void refaz() {
-    Estado e = t.estado; List<Obra> todas = t.obras; List<Series.Serie> ss = Series.todas(todas, e); Obra novo = null; String ultimo = e.s("ultimo", "");
-    for (Obra o : todas) if (o.id.equals(ultimo) && !e.oculto(o.id)) novo = o;
+    Estado e = t.estado; List<Obra> todas = t.obras; List<Series.Serie> ss = Series.todas(todas, e); Obra novo = null; String ultimo = e.s("ultimo", ""); boolean verEx = e.n("exemplos", 1) == 1;
+    for (Obra o : todas) if (o.id.equals(ultimo) && (verEx || !o.exemplo) && !e.oculto(o.id)) novo = o;
     if (novo != null && e.terminou(novo.id)) { Obra x = Series.proxima(novo, ss); if (x != null) novo = x; }
     if (novo == null) for (Obra o : todas) if (!o.exemplo && !o.pdf && !e.oculto(o.id)) { novo = o; break; }
-    if (novo == null) for (Obra o : todas) if (o.exemplo) { novo = o; break; } // só os exemplos
+    if (novo == null && verEx) for (Obra o : todas) if (o.exemplo) { novo = o; break; } // só os exemplos
     alvo = novo; int util = Math.min(t.largura(), p.px(1080)) - p.px(56); colunas = Math.max(2, (util + p.px(12)) / p.px(152));
     List<Linha> n = new ArrayList<>(); n.add(new Linha(HEROI)); if (t.versao.mostra()) n.add(new Linha(NOVA)); n.add(new Linha(BUSCA));
     List<Obra> hqs = new ArrayList<>(), livros = new ArrayList<>(), outros = new ArrayList<>(), ex = new ArrayList<>(); int ocultos = 0;
-    for (Obra o : todas) { if (e.oculto(o.id)) { ocultos++; continue; } (o.exemplo ? ex : !t.filtro.leitura(o) ? outros : t.filtro.quadrinho(o) ? hqs : livros).add(o); }
+    for (Obra o : todas) { if (o.exemplo && !verEx) continue; if (e.oculto(o.id)) { ocultos++; continue; } (o.exemplo ? ex : !t.filtro.leitura(o) ? outros : t.filtro.quadrinho(o) ? hqs : livros).add(o); }
     Map<Obra, Series.Serie> pilha = new HashMap<>(); for (Series.Serie s : ss) for (Obra o : s.ls) pilha.put(o, s);
-    grupo(n, "Seus quadrinhos", hqs, pilha); grupo(n, "Seus livros", livros, pilha); if (verOutros) grupo(n, "Outros PDFs", outros, pilha); grupo(n, "Exemplos", ex, pilha); n.add(new Linha(FIM));
+    grupo(n, "Seus quadrinhos", hqs, pilha); grupo(n, "Seus livros", livros, pilha); if (verOutros) grupo(n, "Outros PDFs", outros, pilha); grupo(n, "Exemplos", ex, pilha); if (ls(n)) n.add(new Linha(FIM));
     if (!outros.isEmpty()) n.add(new Linha(OUTROS, verOutros ? "Esconder outros PDFs" : outros.size() == 1 ? "Ver 1 outro PDF" : "Ver " + outros.size() + " outros PDFs"));
     if (ocultos > 0) n.add(new Linha(OCULTOS, ocultos == 1 ? "Mostrar 1 escondido" : "Mostrar " + ocultos + " escondidos")); if (r != null && !r.acesso) n.add(new Linha(IMPORTA)); n.add(new Linha(CREDITO)); ls = n; linhas.notifyDataSetChanged(); montaMini(); pedeCena();
   }
@@ -120,13 +134,16 @@ class Estante extends FrameLayout {
     @Override protected void onDraw(Canvas c) { if (b != null) c.drawRect(0, 0, getWidth(), getHeight(), p); c.drawRect(0, 0, getWidth(), 128 * dens, v); }
   }
   private View heroi() {
-    Temas.Cores c = p.k; FrameLayout f = new FrameLayout(t); if (alvo == null) { f.setMinimumHeight(p.px(76)); return f; }
+    Temas.Cores c = p.k; FrameLayout f = new FrameLayout(t); if (alvo == null) { f.setMinimumHeight(p.px(92)); poeNome(f); return f; }
     LinearLayout v = p.pilha(); Cena cn = new Cena(t, c.veu); cn.poe(cena, forma); v.addView(cn, new LinearLayout.LayoutParams(-1, -2));
     TextView h = p.texto(alvo.titulo, 32, 700, c.ink), s = p.texto(onde(), 16, 400, c.ink2); h.setLetterSpacing(-.03f); Button b = p.botao(acao(), r == null || r.acesso || !alvo.exemplo); b.setOnClickListener(x -> t.abre(alvo));
     int lado = Math.max(p.px(20), (t.largura() - p.px(1040)) / 2); LinearLayout x = p.pilha(h); x.addView(s, p.larg(8, 16)); x.addView(b, new LinearLayout.LayoutParams(Math.min(t.largura() - lado * 2, p.px(360)), -2)); x.setPadding(lado, p.px(72), lado, p.px(24));
     GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{c.pele & 0xffffff, c.pele, c.pele & 0xffffff}); if (android.os.Build.VERSION.SDK_INT >= 29) g.setColors(g.getColors(), new float[]{0, .56f, 1}); x.setBackground(g);
-    LinearLayout.LayoutParams lp = Pecas.larg(); lp.topMargin = -p.px(132); v.addView(x, lp); v.setOnClickListener(z -> t.abre(alvo)); v.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO); f.addView(v);
-    Drawable tinta = t.getDrawable(R.drawable.nome_tinta).mutate(); tinta.setTint(c.ink); ImageView n = new ImageView(t); n.setImageDrawable(new LayerDrawable(new Drawable[]{tinta, t.getDrawable(R.drawable.nome_lente)})); n.setContentDescription("Zum"); FrameLayout.LayoutParams nl = new FrameLayout.LayoutParams(-2, -2); nl.leftMargin = lado; nl.topMargin = p.px(21); f.addView(n, nl); return f;
+    LinearLayout.LayoutParams lp = Pecas.larg(); lp.topMargin = -p.px(132); v.addView(x, lp); v.setOnClickListener(z -> t.abre(alvo)); v.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO); f.addView(v); poeNome(f); return f;
+  }
+  private void poeNome(FrameLayout f) {
+    Temas.Cores c = p.k; int lado = Math.max(p.px(20), (t.largura() - p.px(1040)) / 2);
+    Drawable tinta = t.getDrawable(R.drawable.nome_tinta).mutate(); tinta.setTint(c.ink); ImageView n = new ImageView(t); n.setImageDrawable(new LayerDrawable(new Drawable[]{tinta, t.getDrawable(R.drawable.nome_lente)})); n.setContentDescription("Zum"); FrameLayout.LayoutParams nl = new FrameLayout.LayoutParams(-2, -2); nl.leftMargin = lado; nl.topMargin = p.px(21); f.addView(n, nl);
   }
   private String achados() {
     if (r == null) return "Procurando quadrinhos e livros no celular..."; if (!r.acesso) return "Permita o acesso aos arquivos e o Zum acha sozinho os quadrinhos, PDFs e EPUBs do celular. Nenhum arquivo sai do aparelho.";
@@ -177,11 +194,14 @@ class Estante extends FrameLayout {
         case TITULO: return naFolha(p.titulo(l.texto), l.cartas != null ? 28 : 0, 0, l.cartas != null ? 24 : 4, 12);
         case FIM: { View x = naFolha(new View(t), 0, 28, 0, 0); ((FrameLayout) x).getChildAt(0).getLayoutParams().height = p.px(28); x.setPadding(0, 0, 0, p.px(12)); return x; }
         case BUSCA: {
-          TextView s = p.texto(achados(), r != null && r.acesso ? 14 : 16, 400, r != null && r.acesso ? p.k.ink2 : p.k.ink); s.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE); if (r == null || r.acesso) { int f = p.px(20) + Math.max(0, (t.largura() - p.px(1080)) / 2); s.setPadding(f, 0, f, p.px(16)); return s; }
+          TextView s = p.texto(achados(), r != null && r.acesso ? 14 : 16, 400, r != null && r.acesso ? p.k.ink2 : p.k.ink); s.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE); if (r == null || r.acesso) {
+            int f = p.px(20) + Math.max(0, (t.largura() - p.px(1080)) / 2); LinearLayout c = new LinearLayout(t); c.setGravity(Gravity.CENTER_VERTICAL); c.setPadding(f, 0, f, p.px(16)); c.addView(s, new LinearLayout.LayoutParams(0, -2, 1)); boolean tem = false; for (Obra o : t.obras) tem |= !o.exemplo; if (!tem) return c;
+            ImageButton b = p.icone(R.drawable.i_busca, "Procurar na estante"); b.setBackground(p.toca(Pecas.forma(p.k.toque, p.px(24)), p.px(24))); b.setOnClickListener(x -> Busca.abre(t)); LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(p.px(48), p.px(48)); bl.leftMargin = p.px(12); c.addView(b, bl); return c;
+          }
           Button b = p.botao("Permitir busca", true); b.setOnClickListener(x -> t.pedeAcesso()); LinearLayout c = p.pilha(s); c.addView(b, p.larg(16, 0)); View f = naFolha(c, 28, 28, 20, 20); f.setPadding(0, 0, 0, p.px(12)); return f;
         }
         case NOVA: {
-          Versao o = t.versao; baixando = null; String m = o.estado == Versao.BAIXANDO ? "Baixando: " + o.pct + "%" : o.estado == Versao.INSTALANDO ? "Abrindo a instalação do Android..." : o.erro != null ? o.erro : "São " + o.mb() + " MB. Sua estante e seu progresso continuam iguais.";
+          Versao o = t.versao; baixando = null; String m = o.estado == Versao.BAIXANDO ? "Baixando: " + o.pct + "%" : o.estado == Versao.INSTALANDO ? "Siga na tela do Android. Quando terminar, toque em Abrir." : o.erro != null ? o.erro : "São " + o.mb() + " MB. Sua estante e seu progresso continuam iguais.";
           TextView s = p.texto(m, 16, 400, p.k.ink); LinearLayout c = p.pilha(p.titulo("Saiu a Zum " + o.nova())); c.addView(s, p.larg(8, 0)); if (o.estado == Versao.BAIXANDO) baixando = s; else s.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);
           if (o.estado == Versao.BAIXANDO) { Button b = p.botao("Parar", false); b.setOnClickListener(x -> { Pecas.liga(b, false); o.cancela(); }); c.addView(b, p.larg(16, 0)); }
           else if (o.estado == Versao.PARADA) { Button a = p.botao("Agora não", false), b = p.botao(o.erro == null ? "Atualizar" : "Tentar de novo", true); a.setOnClickListener(x -> o.pula()); b.setOnClickListener(x -> o.atualiza()); c.addView(p.dupla(a, b), p.larg(16, 0)); }

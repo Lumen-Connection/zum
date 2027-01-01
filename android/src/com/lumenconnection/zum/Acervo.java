@@ -11,6 +11,7 @@ import android.os.Environment;
 import android.os.ParcelFileDescriptor;
 import android.os.storage.StorageManager;
 import android.os.storage.StorageVolume;
+import android.util.AtomicFile;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -20,6 +21,9 @@ import java.util.function.Consumer;
 import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
 
 /** Procura quadrinhos e livros no celular e entrega as páginas. Nos arquivos da pessoa só lê: nunca muda nem apaga. */
 class Acervo {
@@ -87,7 +91,7 @@ class Acervo {
   }
 
   private Achados varre(boolean acesso) throws Exception {
-    Achados sai = new Achados(); File meus = meus();
+    Achados sai = new Achados();
     Map<String, Item> novos = new HashMap<>(); Set<String> vistos = new HashSet<>();
     SharedPreferences.Editor ed = conta.edit(), ep2 = partes.edit();
     for (File raiz : raizes(acesso)) {
@@ -113,14 +117,45 @@ class Acervo {
           if (tipo.equals("epub") && n > 0) { Item velho = itens.get(id); try { if (velho != null) ep = velho.epub; else { String k = partes.getString(id, null); ep = Epub.abre(f, k); String g = ep.guarda(); if (!g.equals(k)) ep2.putString(id, g); } n = ep.partes.size(); } catch (Exception e) { n = 0; } }
           if (n == 0) { if (!comum) sai.ruins++; continue; }
           Item it = new Item(); it.f = f; it.pdf = tipo.equals("pdf"); it.rar = tipo.equals("rar"); it.n = n; it.epub = ep; novos.put(id, it);
-          Obra o = new Obra(); o.id = id; o.arq = nome.substring(0, pt).replace('_', ' ').trim(); o.pasta = f.getParentFile().getName(); o.pdf = it.pdf; o.rar = it.rar; o.epub = ep != null; o.n = n; o.meu = f.getParentFile().equals(meus);
-          o.tipo = o.pdf ? "PDF" : o.epub ? "EPUB" : "Quadrinho"; o.livro = ep; o.titulo = Series.titulo(o); if (!o.pdf) o.ed = Series.edicao(o.arq, o.meu ? "" : o.pasta);
-          sai.obras.add(o);
+          sai.obras.add(obra(id, it));
         }
       }
     }
     ed.apply(); ep2.apply(); itens.keySet().retainAll(novos.keySet()); itens.putAll(novos);
-    sai.obras.sort((a, b) -> natural(a.arq, b.arq)); return sai;
+    sai.obras.sort((a, b) -> natural(a.arq, b.arq)); guardaLista(sai.obras); return sai;
+  }
+  private Obra obra(String id, Item it) {
+    File f = it.f; String nome = f.getName(); Obra o = new Obra(); o.id = id; o.arq = nome.substring(0, nome.lastIndexOf('.')).replace('_', ' ').trim(); o.pasta = f.getParentFile().getName(); o.pdf = it.pdf; o.rar = it.rar; o.epub = it.epub != null; o.n = it.n; o.meu = f.getParentFile().equals(meus());
+    o.tipo = o.pdf ? "PDF" : o.epub ? "EPUB" : "Quadrinho"; o.livro = it.epub; o.titulo = Series.titulo(o); if (!o.pdf) o.ed = Series.edicao(o.arq, o.meu ? "" : o.pasta); return o;
+  }
+
+  // ---- A estante da última vez, para não esperar a busca ----
+  // Percorrer o celular inteiro demora. Até a busca acabar, vale o que ela achou antes e continua no mesmo lugar.
+  private JSONArray lista = new JSONArray();
+  private File ondeLista() { return new File(ctx.getFilesDir(), "estante.json"); }
+  private void guardaLista(List<Obra> os) {
+    try {
+      JSONArray a = new JSONArray(); for (Obra o : os) { Item it = itens.get(o.id); a.put(new JSONObject().put("id", o.id).put("f", it.f.getPath()).put("t", it.pdf ? "pdf" : it.rar ? "rar" : it.epub != null ? "epub" : "zip").put("n", it.n)); }
+      String s = a.toString(); if (s.equals(lista.toString())) return; lista = a; AtomicFile f = new AtomicFile(ondeLista()); FileOutputStream o = f.startWrite(); try { o.write(s.getBytes(StandardCharsets.UTF_8)); f.finishWrite(o); } catch (IOException e) { f.failWrite(o); throw e; }
+    } catch (IOException | JSONException e) { android.util.Log.w("Zum", "lista", e); }
+  }
+  /** Só a obra que a pessoa está lendo, ou nulo. Chamado uma vez, antes de qualquer busca: é rápido e roda na tela principal. */
+  Obra atual(String id) {
+    try { lista = new JSONArray(new String(new AtomicFile(ondeLista()).readFully(), StandardCharsets.UTF_8)); } catch (IOException | JSONException e) { return null; } // primeira vez, ou lista estragada: a busca refaz
+    for (int i = 0; i < lista.length(); i++) { JSONObject x = lista.optJSONObject(i); if (x != null && x.optString("id").equals(id)) return lembra(x); } return null;
+  }
+  /** O resto da lista. Entra na fila antes da busca. */
+  void anteriores(Consumer<List<Obra>> pronto) {
+    fila.execute(() -> { List<Obra> r = new ArrayList<>(); for (int i = 0; i < lista.length(); i++) { Obra o = lembra(lista.optJSONObject(i)); if (o != null) r.add(o); } if (!r.isEmpty()) pronto.accept(r); });
+  }
+  /** Nulo se o arquivo sumiu, mudou, ou se abrir agora seria demorado. */
+  private Obra lembra(JSONObject x) {
+    if (x == null) return null;
+    try {
+      String id = x.getString("id"), t = x.getString("t"); File f = new File(x.getString("f")); if (!f.canRead() || !id(f).equals(id)) return null; Item it = itens.get(id);
+      if (it == null) { it = new Item(); it.f = f; it.pdf = t.equals("pdf"); it.rar = t.equals("rar"); it.n = x.getInt("n"); if (t.equals("epub")) { String k = partes.getString(id, null); if (k == null) return null; it.epub = Epub.abre(f, k); it.n = it.epub.partes.size(); } if (it.n < 1) return null; itens.put(id, it); }
+      return obra(id, it);
+    } catch (Exception e) { return null; }
   }
 
   /** O começo do arquivo diz o que ele é: muito ".cbr" por aí é ZIP, e o contrário também. */

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools" package="com.lumenconnection.zum" android:versionCode="12" android:versionName="0.1.2">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools" package="com.lumenconnection.zum" android:versionCode="13" android:versionName="0.1.3">
   <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34"/>
   <!-- Busca de capas (Rede.java, nasce desligada) e idiomas que a pessoa manda baixar (Pacotes.java) e versão nova do app (Versao.java). Cada classe só fala com os endereços da lista dela. -->
   <uses-permission android:name="android.permission.INTERNET"/>
@@ -10,7 +10,7 @@
   <!-- Avisos quietos durante a leitura (Silencio.java). Sem ler notificações: o Play Protect bloqueia APK de fora da loja que declara esse serviço -->
   <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY"/>
   <application android:label="Zum" android:icon="@mipmap/ic_contafios" android:theme="@style/Tema" android:extractNativeLibs="true" android:allowBackup="false" android:requestLegacyExternalStorage="true">
-    <activity android:name=".Tela" android:exported="true" android:launchMode="singleTask" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|density|uiMode|fontScale|locale">
+    <activity android:name=".Tela" android:windowSoftInputMode="adjustResize" android:exported="true" android:launchMode="singleTask" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|density|uiMode|fontScale|locale">
       <intent-filter><action android:name="android.app.action.AUTOMATIC_ZEN_RULE"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
     </activity>
     <!-- Um apelido por ícone, e só um fica ligado (Icones.java). O primeiro guarda o nome antigo da tela: assim os atalhos de quem já usa continuam valendo. -->
@@ -22,5 +22,7 @@
     <activity-alias android:name=".IconeBanca" android:targetActivity=".Tela" android:icon="@mipmap/ic_banca" android:label="Zum" android:enabled="false" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity-alias>
     <activity-alias android:name=".IconeManga" android:targetActivity=".Tela" android:icon="@mipmap/ic_manga" android:label="Zum" android:enabled="false" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity-alias>
     <activity-alias android:name=".IconeNoite" android:targetActivity=".Tela" android:icon="@mipmap/ic_noite" android:label="Zum" android:enabled="false" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity-alias>
+    <!-- Só o instalador do Android lê daqui, e só o arquivo da versão nova (Entrega.java) -->
+    <provider android:name=".Entrega" android:authorities="com.lumenconnection.zum.entrega" android:exported="false" android:grantUriPermissions="true"/>
   </application>
 </manifest>

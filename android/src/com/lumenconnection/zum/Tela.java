@@ -41,10 +41,14 @@ public class Tela extends Activity {
   @Override protected void onCreate(Bundle b) {
     super.onCreate(b); estado = new Estado(this); acervo = new Acervo(this); motor = new Motor(acervo); minis = new Miniaturas(this, acervo, estado); capas = new Capas(this); traducao = new Traducao(this); pacotes = new Pacotes(new File(getFilesDir(), "pacotes")); ajustes = new Ajustes(this); filtro = new Filtro(this); versao = new Versao(this);
     silencio = new Silencio(this); silencio.desliga(); Thread.UncaughtExceptionHandler antes = Thread.getDefaultUncaughtExceptionHandler(); Thread.setDefaultUncaughtExceptionHandler((th, e) -> { try { silencio.desliga(); } catch (Throwable x) { } antes.uncaughtException(th, e); });
-    cores = Temas.usa(estado); raiz = new FrameLayout(this); setContentView(raiz); raiz.addView(folha = new Folha(this)); raiz.addView(leitor = new Leitor(this)); raiz.addView(estante = new Estante(this)); raiz.addView(sobre = new FrameLayout(this)); pinta(); estante.refaz();
+    cores = Temas.usa(estado); raiz = new FrameLayout(this); setContentView(raiz); raiz.addView(folha = new Folha(this)); raiz.addView(leitor = new Leitor(this)); raiz.addView(estante = new Estante(this)); raiz.addView(sobre = new FrameLayout(this)); pinta();
+    Obra atual = acervo.atual(estado.s("ultimo", "")); if (atual != null) lembrou(Collections.singletonList(atual)); estante.refaz();
+    acervo.anteriores(l -> runOnUiThread(() -> { if (!isDestroyed()) { lembrou(l); estante.refaz(); } }));
     if (estado.n("avisos", 1) == 2) { estado.d.remove("calar"); estado.d.remove("calaLig"); estado.d.remove("pazVista"); estado.poe("avisos", 1); } // "Eu escolho" saiu na 0.1.2: vira "Só o essencial", e a leitura pede a permissão se faltar
     ajustes.mandaPaz();
     larg = largura(); raiz.addOnLayoutChangeListener((v, l, t, r, x, a, c, d, e) -> { if (r - l != larg && r > l) { larg = r - l; raiz.post(this::mudou); } }); Migra.seFalta(this);
+    // Só quem acabou de instalar: o navegador embutido indica uso de versões até a 0.8, que ainda vai ser trazido
+    if (!estado.d.has("tutorial") && !estado.d.has("ultimo") && !new File(getDataDir(), "app_webview").exists()) raiz.post(() -> Tutorial.convida(this));
   }
 
   // ---- Medidas e filas ----
@@ -82,8 +86,10 @@ public class Tela extends Activity {
   }
 
   // ---- Leitura ----
-  void abre(Obra o) {
-    for (Painel p : new ArrayList<>(paineis)) { p.aoFechar = null; p.fecha(); } boolean ja = lendo(); folha.some(); leitor.abre(o); estante.setVisibility(View.GONE); if (!ja) minis.solta(); barras(); cala();
+  void tutorial() { for (Obra o : Acervo.exemplos()) if (o.id.equals("farol")) { abre(o, () -> leitor.ensina(o)); return; } }
+  void abre(Obra o) { abre(o, () -> leitor.abre(o)); }
+  private void abre(Obra o, Runnable como) {
+    for (Painel p : new ArrayList<>(paineis)) { p.aoFechar = null; p.fecha(); } boolean ja = lendo(); folha.some(); como.run(); estante.setVisibility(View.GONE); if (!ja) minis.solta(); barras(); cala();
   }
   void fechou() { folha.some(); faz(() -> { if (!lendo()) motor.solta(); }); traducao.solta(); estante.setVisibility(View.VISIBLE); estante.refaz(); barras(); cala(); estado.gravaJa(); }
   @SuppressWarnings("deprecation")
@@ -98,8 +104,10 @@ public class Tela extends Activity {
 
   // ---- Arquivos do celular ----
   boolean temAcesso() { return Build.VERSION.SDK_INT >= 30 ? Environment.isExternalStorageManager() : checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED; }
+  /** O que a última busca achou, até a de agora terminar. */
+  private void lembrou(List<Obra> l) { List<Obra> n = new ArrayList<>(l); estado.paraPartes(n); n.addAll(Acervo.exemplos()); obras = n; }
   void busca() { busca(null); }
-  private void busca(Runnable fim) {
+  void busca(Runnable fim) {
     acervo.busca(temAcesso(), r -> runOnUiThread(() -> {
       if (isDestroyed()) return; if (!r.erro) { List<Obra> n = new ArrayList<>(r.obras); estado.paraPartes(n); n.addAll(Acervo.exemplos()); obras = n; filtro.ronda(); } estante.achou(r); if (fim != null) fim.run(); capas.ronda();
     }));
@@ -154,7 +162,7 @@ public class Tela extends Activity {
   // Volume avança e volta, só durante a leitura.
   @Override public boolean dispatchKeyEvent(KeyEvent e) {
     int k = e.getKeyCode(); boolean setas = leitor.palco.isFocused(), vai = k == KeyEvent.KEYCODE_VOLUME_DOWN || k == KeyEvent.KEYCODE_PAGE_DOWN || setas && (k == KeyEvent.KEYCODE_DPAD_RIGHT || k == KeyEvent.KEYCODE_SPACE), volta = k == KeyEvent.KEYCODE_VOLUME_UP || k == KeyEvent.KEYCODE_PAGE_UP || setas && k == KeyEvent.KEYCODE_DPAD_LEFT;
-    if (lendo() && paineis.isEmpty() && (vai || volta)) { if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) leitor.anda(vai ? 1 : -1); return true; } return super.dispatchKeyEvent(e);
+    if (lendo() && paineis.isEmpty() && (vai || volta)) { if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) leitor.pede(vai ? 1 : -1); return true; } return super.dispatchKeyEvent(e);
   }
   @Override public void onBackPressed() { if (!paineis.isEmpty()) paineis.get(paineis.size() - 1).fecha(); else if (lendo()) leitor.volta(); else moveTaskToBack(true); }
 }

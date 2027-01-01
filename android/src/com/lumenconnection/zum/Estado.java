@@ -32,10 +32,14 @@ class Estado {
   static void poe(JSONObject o, String k, Object v) { try { o.put(k, v); } catch (JSONException e) { throw new IllegalArgumentException(e); } }
   private JSONObject gaveta(String k) { JSONObject o = d.optJSONObject(k); if (o == null) poe(d, k, o = new JSONObject()); return o; }
 
+  private String ensaio; private JSONObject rascunho;
+  /** Enquanto o tutorial usa esta obra, o progresso dela é um rascunho que não vai para o arquivo. Nulo desfaz. */
+  void ensaia(String id) { ensaio = id; rascunho = new JSONObject(); }
+
   /** Progresso da obra; cria se ainda não há. */
-  JSONObject livro(String id) { JSONObject g = gaveta("livros"), o = g.optJSONObject(id); if (o == null) poe(g, id, o = new JSONObject()); return o; }
+  JSONObject livro(String id) { if (id.equals(ensaio)) return rascunho; JSONObject g = gaveta("livros"), o = g.optJSONObject(id); if (o == null) poe(g, id, o = new JSONObject()); return o; }
   /** Progresso da obra, ou vazio, sem criar nada. */
-  JSONObject ve(String id) { JSONObject o = gaveta("livros").optJSONObject(id); return o == null ? new JSONObject() : o; }
+  JSONObject ve(String id) { if (id.equals(ensaio)) return rascunho; JSONObject o = gaveta("livros").optJSONObject(id); return o == null ? new JSONObject() : o; }
   void esquece(String id) { gaveta("livros").remove(id); gaveta("dados").remove(id); salva(); }
   boolean terminou(String id) { return ve(id).optInt("fim") == 1; }
   boolean comecou(String id) { JSONObject e = ve(id); return e.optInt("pag") > 0 || e.optInt("passo") > 0 || e.optDouble("frac", 0) > 0; }

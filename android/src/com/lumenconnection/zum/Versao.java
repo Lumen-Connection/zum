@@ -1,13 +1,9 @@
 package com.lumenconnection.zum;
 
-import android.app.PendingIntent;
-import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
-import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
-import android.content.pm.PackageInstaller;
 import android.content.pm.PackageManager;
 import android.content.pm.Signature;
 import android.net.Uri;
@@ -27,23 +23,21 @@ import org.json.JSONObject;
 
 /** Versão nova do Zum: pergunta ao GitHub uma vez por dia, baixa só se a pessoa mandar e entrega ao instalador do Android. Nada da pessoa é enviado. */
 class Versao {
-  private static final String REPO = "Lumen-Connection/zum", ULTIMA = "https://api.github.com/repos/" + REPO + "/releases/latest", ARQUIVO = "https://github.com/" + REPO + "/releases/download/", VOLTA = "com.lumenconnection.zum.INSTALOU";
+  private static final String REPO = "Lumen-Connection/zum", ULTIMA = "https://api.github.com/repos/" + REPO + "/releases/latest", ARQUIVO = "https://github.com/" + REPO + "/releases/download/";
   private static final String[] CASAS = {"api.github.com", "github.com", "githubusercontent.com"};
   private static final long DIA = 24 * 3600_000L, MAIOR = 400_000_000L;
   static final int PARADA = 0, BAIXANDO = 1, INSTALANDO = 2;
   private static class Aviso extends IOException { Aviso(String m) { super(m); } }
 
   private final Tela t; private final SharedPreferences p; private final File pasta; private final ExecutorService mao = Executors.newSingleThreadExecutor();
-  final String minha; int estado = PARADA; volatile int pct; String erro; private volatile boolean para, fim; private volatile int sessao = -1; private boolean procurando, esperaPermissao;
-  private final BroadcastReceiver volta = new BroadcastReceiver() { @Override public void onReceive(Context c, Intent i) { respondeu(i); } };
+  final String minha; int estado = PARADA; volatile int pct; String erro; private volatile boolean para, fim; private boolean procurando, esperaPermissao;
 
   Versao(Tela t) {
     this.t = t; p = t.getSharedPreferences("versao", Context.MODE_PRIVATE); pasta = new File(t.getFilesDir(), "versao"); String v = "0"; try { v = t.getPackageManager().getPackageInfo(t.getPackageName(), 0).versionName; } catch (PackageManager.NameNotFoundException e) { } minha = v;
-    if (Build.VERSION.SDK_INT >= 33) t.registerReceiver(volta, new IntentFilter(VOLTA), Context.RECEIVER_NOT_EXPORTED); else t.registerReceiver(volta, new IntentFilter(VOLTA));
     if (!tem()) limpa(); // acabou de atualizar: o arquivo baixado não serve mais
   }
-  void fecha() { fim = para = true; mao.shutdown(); t.unregisterReceiver(volta); }
-  private File apk() { return new File(pasta, "Zum.apk"); }
+  void fecha() { fim = para = true; mao.shutdown(); }
+  private File apk() { return Entrega.arquivo(t); }
   private File parte() { return new File(pasta, "Zum.apk.parte"); }
   private void limpa() { apk().delete(); parte().delete(); }
 
@@ -64,7 +58,7 @@ class Versao {
   /** Ao abrir ou voltar ao app. */
   void voltou() {
     if (esperaPermissao) { esperaPermissao = false; if (t.getPackageManager().canRequestPackageInstalls()) { instala(); return; } erro = "Sem essa permissão o Android não deixa o Zum se atualizar."; t.estante.refaz(); }
-    if (estado == INSTALANDO) t.raiz.postDelayed(() -> { if (estado == INSTALANDO) acabou(null); }, 3000); // a pessoa saiu da confirmação sem responder
+    if (estado == INSTALANDO) acabou(null); // voltou sem a troca: desistiu ou saiu da tela de instalação
     long faz = System.currentTimeMillis() - p.getLong("quando", 0); if (t.estado.n("versao", 1) == 1 && (faz > DIA || faz < 0)) procura(null);
   }
   /** `pronto` recebe o recado para mostrar em Ajustes. */
@@ -142,27 +136,10 @@ class Versao {
     if (!t.getPackageManager().canRequestPackageInstalls()) {
       esperaPermissao = true; t.estante.refaz(); try { t.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + t.getPackageName()))); } catch (RuntimeException e) { esperaPermissao = false; erro = "Este celular não deixa o Zum instalar a atualização."; t.estante.refaz(); } return;
     }
-    estado = INSTALANDO; t.estante.refaz(); t.estado.gravaJa();
-    mao.execute(() -> {
-      PackageInstaller pi = t.getPackageManager().getPackageInstaller(); int id = -1;
-      try {
-        for (PackageInstaller.SessionInfo s : pi.getMySessions()) try { pi.abandonSession(s.getSessionId()); } catch (RuntimeException e) { }
-        PackageInstaller.SessionParams q = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL); q.setAppPackageName(t.getPackageName()); q.setSize(apk().length()); sessao = id = pi.createSession(q);
-        try (PackageInstaller.Session s = pi.openSession(id)) {
-          try (InputStream in = new FileInputStream(apk()); OutputStream o = s.openWrite("Zum.apk", 0, apk().length())) { byte[] b = new byte[65536]; for (int n; (n = in.read(b)) > 0;) o.write(b, 0, n); s.fsync(o); }
-          s.commit(PendingIntent.getBroadcast(t, id, new Intent(VOLTA).setPackage(t.getPackageName()), PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0)).getIntentSender());
-        }
-      } catch (IOException | RuntimeException e) { android.util.Log.w("Zum", "instala", e); if (id >= 0) try { pi.abandonSession(id); } catch (RuntimeException x) { } t.runOnUiThread(() -> acabou("O Android não aceitou a instalação. Tente de novo.")); }
-    });
+    // A tela do Android fica de pé quando ele fecha o Zum para trocar a versão, e termina com o botão Abrir. Instalar por conta própria deixava a pessoa na tela inicial.
+    estado = INSTALANDO; erro = null; t.estante.refaz(); t.estado.gravaJa();
+    try { t.startActivity(tela(Intent.ACTION_INSTALL_PACKAGE)); } catch (RuntimeException e) { try { t.startActivity(tela(Intent.ACTION_VIEW)); } catch (RuntimeException x) { android.util.Log.w("Zum", "instala", x); acabou("O Android não abriu a instalação. Tente de novo."); } }
   }
+  private static Intent tela(String acao) { return new Intent(acao).setDataAndType(Entrega.APK, "application/vnd.android.package-archive").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK); }
   private void acabou(String m) { if (fim) return; estado = PARADA; erro = m; t.estante.refaz(); }
-  @SuppressWarnings("deprecation")
-  private void respondeu(Intent i) {
-    if (i.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1) != sessao) return; // resposta de uma tentativa anterior
-    int s = i.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
-    if (s == PackageInstaller.STATUS_PENDING_USER_ACTION) { Intent c = i.getParcelableExtra(Intent.EXTRA_INTENT); try { t.startActivity(c); } catch (RuntimeException e) { acabou("O Android não abriu a instalação. Tente de novo."); } return; }
-    if (s == PackageInstaller.STATUS_SUCCESS) return; // o Android fecha o app para trocar
-    android.util.Log.w("Zum", "instalou " + s + " " + i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE));
-    acabou(s == PackageInstaller.STATUS_FAILURE_ABORTED ? null : s == PackageInstaller.STATUS_FAILURE_STORAGE ? "Falta espaço no celular para instalar." : s == PackageInstaller.STATUS_FAILURE_BLOCKED ? "O celular bloqueou a instalação." : "O Android não conseguiu instalar. Tente de novo.");
-  }
 }

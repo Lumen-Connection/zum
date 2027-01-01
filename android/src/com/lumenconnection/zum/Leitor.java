@@ -15,7 +15,7 @@ import org.json.JSONObject;
 class Leitor extends LinearLayout {
   /** Uma parada da leitura: o quadro `i`, mostrado inteiro (v = q) ou em partes. */
   private static class Passo { int i; float[] q, v; }
-  private final Tela t; final Palco palco; private final Livro livro; private final View noite, luz; private final FrameLayout fala; private final TextView aviso; private final LinearLayout fim; private final LinearLayout ferr; private final FrameLayout nav;
+  private final Tela t; final Palco palco; private final Livro livro; private final View noite, luz; private final FrameLayout fala; private final TextView aviso; private final LinearLayout fim; private final LinearLayout ferr, guia; private final FrameLayout nav; private Tutorial tut;
   private Pecas p; private TextView onde, parte, dica; private ImageButton bVolta, bInteira, bMarca; private Livro.Telas folhas; private JSONObject alvo; private View linha; private float andou; private Button bNovo, bApaga, bOrdem, bDesfaz;
 
   Obra o; int pag; private int passo, telas = 1, tela, vez; private Motor.Pagina pg; private boolean aberto, inteira, editando, original, chegou; boolean texto;
@@ -25,18 +25,18 @@ class Leitor extends LinearLayout {
     super(t); this.t = t; setOrientation(VERTICAL); setVisibility(GONE); palco = new Palco(t); addView(palco, new LayoutParams(-1, 0, 1));
     luz = new View(t); palco.addView(livro = new Livro(t), new FrameLayout.LayoutParams(-1, -1)); livro.setVisibility(GONE); noite = new View(t); noite.setBackgroundColor(0xff2a1300); noite.setAlpha(0); palco.addView(noite, new FrameLayout.LayoutParams(-1, -1));
     fala = new FrameLayout(t); fala.setVisibility(GONE); palco.addView(fala, new FrameLayout.LayoutParams(-1, -1)); aviso = new TextView(t); aviso.setVisibility(GONE); aviso.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE); palco.addView(aviso);
-    fim = new LinearLayout(t); fim.setOrientation(VERTICAL); fim.setVisibility(GONE); fim.setClickable(true); palco.addView(fim, new FrameLayout.LayoutParams(-1, -1)); ferr = new LinearLayout(t); ferr.setOrientation(VERTICAL); ferr.setVisibility(GONE); addView(ferr); nav = new FrameLayout(t); addView(nav); veste();
+    fim = new LinearLayout(t); fim.setOrientation(VERTICAL); fim.setVisibility(GONE); fim.setClickable(true); palco.addView(fim, new FrameLayout.LayoutParams(-1, -1)); ferr = new LinearLayout(t); ferr.setOrientation(VERTICAL); ferr.setVisibility(GONE); addView(ferr); guia = new LinearLayout(t); guia.setVisibility(GONE); addView(guia); nav = new FrameLayout(t); addView(nav); veste();
   }
 
   void veste() {
     Temas.Cores c = Temas.leitura(t.cores); p = new Pecas(t, c); fala.setBackgroundColor(0xc70b0b12); p.letra(aviso, 16, 400); aviso.setTextColor(c.ink); aviso.setGravity(Gravity.CENTER); aviso.setPadding(p.px(20), p.px(12), p.px(20), p.px(12)); aviso.setMaxWidth(p.px(420)); aviso.setBackground(new Vidro(aviso, null, 0xf414141e, p.px(24), c));
     FrameLayout.LayoutParams a = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL); a.setMargins(p.px(16), 0, p.px(16), p.px(12)); aviso.setLayoutParams(a);
     nav.removeAllViews(); LayoutParams l = new LayoutParams(Math.min(t.largura() - p.px(20), p.px(560)), p.px(56)); l.gravity = Gravity.CENTER_HORIZONTAL; l.topMargin = p.px(4); l.bottomMargin = p.px(8); nav.setLayoutParams(l); nav.setBackground(new Vidro(nav, null, c.vidro, p.px(28), c)); nav.setPadding(p.px(4), p.px(4), p.px(4), p.px(4)); nav.setClipToOutline(true); nav.setOutlineProvider(new android.view.ViewOutlineProvider() { @Override public void getOutline(View v, Outline o) { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), p.px(28)); } });
-    LinearLayout b = new LinearLayout(t); b.setGravity(Gravity.CENTER_VERTICAL); ImageButton sai = p.icone(R.drawable.i_estante, "Voltar à estante"); sai.setOnClickListener(v -> fecha()); bVolta = p.icone(R.drawable.i_volta, "Quadro anterior"); bVolta.setOnClickListener(v -> anda(-1)); bInteira = p.icone(R.drawable.i_pagina, "Ver página inteira"); bInteira.setOnClickListener(v -> paginaInteira()); bMarca = p.icone(R.drawable.i_marca, "Marcar esta tela"); bMarca.setOnClickListener(v -> marca()); ImageButton aj = p.icone(R.drawable.i_ajustes, "Ajustes"); aj.setOnClickListener(v -> { if (chegou && !editando) t.ajustes.leitura(); });
+    LinearLayout b = new LinearLayout(t); b.setGravity(Gravity.CENTER_VERTICAL); ImageButton sai = p.icone(R.drawable.i_estante, "Voltar à estante"); sai.setOnClickListener(v -> fecha()); bVolta = p.icone(R.drawable.i_volta, "Quadro anterior"); bVolta.setOnClickListener(v -> pede(-1)); bInteira = p.icone(R.drawable.i_pagina, "Ver página inteira"); bInteira.setOnClickListener(v -> { if (tut != null) tut.botaoInteira(); else paginaInteira(); }); bMarca = p.icone(R.drawable.i_marca, "Marcar esta tela"); bMarca.setOnClickListener(v -> marca()); ImageButton aj = p.icone(R.drawable.i_ajustes, "Ajustes"); aj.setOnClickListener(v -> { if (tut != null) tut.outro(); else if (chegou && !editando) t.ajustes.leitura(); });
     onde = p.texto("", 16, 600, c.ink); parte = p.texto("", 14, 400, c.ink2); onde.setGravity(Gravity.CENTER); parte.setGravity(Gravity.CENTER); onde.setSingleLine(); parte.setSingleLine(); onde.setEllipsize(android.text.TextUtils.TruncateAt.END); LinearLayout m = p.pilha(onde); m.addView(parte, p.larg(1, 0)); int q = p.px(48);
     b.addView(sai, q, q); b.addView(bVolta, q, q); b.addView(m, new LayoutParams(0, -2, 1)); b.addView(bInteira, q, q); b.addView(bMarca, q, q); b.addView(aj, q, q); nav.addView(b, new FrameLayout.LayoutParams(-1, -1));
     Paint x = new Paint(Paint.ANTI_ALIAS_FLAG); linha = new View(t) { @Override protected void onDraw(Canvas g) { float w = getWidth(), h = getHeight(); x.setColor(c.fio); g.drawRoundRect(0, 0, w, h, h, h, x); x.setColor(c.acc); g.drawRoundRect(0, 0, w * andou, h, h, h, x); } }; FrameLayout.LayoutParams ll = new FrameLayout.LayoutParams(-1, p.px(3), Gravity.BOTTOM); ll.leftMargin = ll.rightMargin = p.px(24); ll.bottomMargin = -p.px(4); nav.addView(linha, ll); nav.setClipToPadding(false);
-    montaFerramentas(c); aplicaLuz(); if (aberto && chegou) rotulo(); if (aberto) setBackground(texto ? new Escuro(c.fundo) : null);
+    montaFerramentas(c); if (tut != null) tut.veste(p); aplicaLuz(); if (aberto && chegou) rotulo(); if (aberto) setBackground(texto ? new Escuro(c.fundo) : null);
   }
   /** Fundo da leitura de livro: a mesma luz que a Folha desenha atrás dos quadrinhos. */
   private class Escuro extends Temas.Fundo {
@@ -50,6 +50,21 @@ class Leitor extends LinearLayout {
   boolean aberto() { return aberto; }
   boolean comoLivro() { return texto || original; }
 
+  // ---- Tutorial ----
+  /** O exemplo abre num progresso de mentira: o que a pessoa já leu dele fica como estava. */
+  void ensina(Obra x) { soltaTutorial(); t.estado.ensaia(x.id); tut = new Tutorial(t, this, guia); tut.veste(p); abre(x); }
+  private void soltaTutorial() { if (tut == null) return; tut.solta(); tut = null; t.estado.ensaia(null); }
+  /** Deixa a leitura neste ponto, se já não está. */
+  void poeEm(int i, int q, boolean toda, boolean comFala) {
+    if (!comFala) fala.setVisibility(GONE); if (pag == i && inteira == toda && (toda || quadro() == q)) return; inteira = toda; if (pag == i) { passo = prim(q); camera(true); return; } JSONObject m = new JSONObject(); Estado.poe(m, "q", q); alvo = m; vai(i, 0, 0, i);
+  }
+  void fechaFala() { fala.setVisibility(GONE); }
+  void pulsa(float v) { bInteira.setScaleX(v); bInteira.setScaleY(v); }
+  /** Um ponto da página, em frações dela, no lugar em que aparece na tela. */
+  float[] ponto(float x, float y) { return pg == null ? new float[]{-999, -999} : new float[]{mx + x * pg.mapa.getWidth() * ms, my + y * pg.mapa.getHeight() * ms}; }
+  /** Avançar ou voltar por gesto, volume ou botão. */
+  void pede(int d) { if (tut == null) anda(d); else if (chegou) tut.anda(d); }
+
   // ---- Abrir e fechar ----
   void abre(Obra x) {
     Series.herda(x, Series.todas(t.obras, t.estado), t.estado); aberto = true; o = x; inteira = editando = original = chegou = false; pg = null; setVisibility(VISIBLE); fim.setVisibility(GONE); fala.setVisibility(GONE); ferr.setVisibility(GONE); aviso.setVisibility(GONE);
@@ -61,14 +76,14 @@ class Leitor extends LinearLayout {
   }
   private void comeca() {
     JSONObject e = e(); vai(Math.max(0, Math.min(o.n - 1, e.optInt("pag"))), texto ? e.optDouble("frac", 0) : e.optInt("passo")); String li = t.estado.lingua(o.id); if (!texto && li != null && t.pacotes.instalado(li)) t.traducao.prepara(li);
-    if (!t.estado.d.has("pazVista")) { t.estado.poe("pazVista", 1); if (!t.silencio.pode(t.estado.n("avisos", 1))) t.ajustes.paz(); }
+    if (tut == null && !t.estado.d.has("pazVista")) { t.estado.poe("pazVista", 1); if (!t.silencio.pode(t.estado.n("avisos", 1))) t.ajustes.paz(); }
   }
   /** Só depois que a primeira página chegou, para não cobrir o "Abrindo". */
   private void ensina() {
-    if (aviso.getText().toString().startsWith("Abrindo")) aviso.setVisibility(GONE); String k = texto ? "dicaL" : "dica"; if (t.estado.n(k, 0) == 1) return; t.estado.poe(k, 1);
+    if (tut != null) { tut.comeca(); return; } if (aviso.getText().toString().startsWith("Abrindo")) aviso.setVisibility(GONE); String k = texto ? "dicaL" : "dica"; if (t.estado.n(k, 0) == 1) return; t.estado.poe(k, 1);
     avisa(texto ? "Toque para avançar, ou na borda esquerda para voltar. O tamanho da letra fica em Ajustes." : "Toque para avançar. Toque num balão para ampliar a fala.", 7000);
   }
-  void fecha() { vez++; aberto = false; pg = null; folhas = null; livro.solta(); setVisibility(GONE); t.fechou(); }
+  void fecha() { soltaTutorial(); vez++; aberto = false; pg = null; folhas = null; livro.solta(); setVisibility(GONE); t.fechou(); }
   private void usaModo(boolean on) { texto = on; original = inteira = false; livro.setVisibility(on ? VISIBLE : GONE); setBackground(on ? new Escuro(p.k.fundo) : null); if (on) t.folha.some(); else livro.solta(); palco.setContentDescription(on ? null : "Página. Toque para avançar."); }
   private final Runnable some = this::someAviso; private void someAviso() { aviso.setVisibility(GONE); }
   void avisa(String s, int ms) { aviso.setText(s); aviso.setVisibility(VISIBLE); removeCallbacks(some); postDelayed(some, ms); }
@@ -86,7 +101,7 @@ class Leitor extends LinearLayout {
     int eu = vez; Obra x = o; if (i + 1 < x.n) t.faz(() -> { if (eu == vez) try { t.motor.pagina(x.id, i + 1); } catch (Exception | OutOfMemoryError y) { } });
   }
   private void refaz(int lugar) { float[] q = t.quadros(o, pag, pg); qs.clear(); for (int k = 0; k < q.length; k += 4) qs.add(Arrays.copyOfRange(q, k, k + 4)); monta(); JSONObject m = alvo; alvo = null; passo = m != null ? prim(m.optInt("q")) : lugar < 0 ? passos.size() - 1 : Math.min(lugar, passos.size() - 1); camera(false); guarda(); }
-  private void guarda() { JSONObject e = e(); Estado.poe(e, "frac", texto ? (double) tela / telas : e.optInt("pag") == pag ? e.optDouble("frac", 0) : 0); Estado.poe(e, "pag", pag); if (o.epub) Estado.poe(e, "sec", 1); if (!texto) Estado.poe(e, "passo", passo); t.estado.poe("ultimo", o.id); }
+  private void guarda() { JSONObject e = e(); Estado.poe(e, "frac", texto ? (double) tela / telas : e.optInt("pag") == pag ? e.optDouble("frac", 0) : 0); Estado.poe(e, "pag", pag); if (o.epub) Estado.poe(e, "sec", 1); if (!texto) Estado.poe(e, "passo", passo); if (tut == null) t.estado.poe("ultimo", o.id); }
 
   /** Quadro largo em tela em pé vira 2 ou 3 passos com sobra entre eles, para a letra crescer. */
   private void monta() {
@@ -102,13 +117,13 @@ class Leitor extends LinearLayout {
     ms = Math.min(Math.min((W - m * 2) / v[2], (H - m * 2) / v[3]), inteira ? 9 * p.dens : 3.4f * W / pw); mx = W / 2 - (v[0] + v[2] / 2) * ms; my = H / 2 - (v[1] + v[3] / 2) * ms;
     int[] a = new int[2], b = new int[2]; palco.getLocationInWindow(a); t.folha.getLocationInWindow(b); float l = a[0] - b[0], c = a[1] - b[1]; t.folha.mostra(pg.mapa, new RectF(l, c, l + W, c + H), new float[]{ms, mx, my, q[0], q[1], q[0] + q[2], q[1] + q[3]}, anima); palco.invalidate(); rotulo();
   }
-  private void rotulo() {
+  void rotulo() {
     String de = " de " + o.n; bInteira.setVisibility(o.epub ? GONE : VISIBLE); bMarca.setVisibility(o.epub ? VISIBLE : GONE); // nos outros, marcar fica em Ajustes: aqui não cabe mais um botão
-    boolean tem = o.epub && marcada() != null; bMarca.setImageResource(tem ? R.drawable.i_marcado : R.drawable.i_marca); bMarca.setContentDescription(tem ? "Tirar o marcador desta tela" : "Marcar esta tela"); boolean on = inteira || original;
+    boolean tem = o.epub && marcada() != null; bMarca.setImageResource(tem ? R.drawable.i_marcado : R.drawable.i_marca); bMarca.setContentDescription(tem ? "Tirar o marcador desta tela" : "Marcar esta tela"); boolean on = inteira || original || tut != null && tut.noBotao();
     if (texto) { onde.setText(o.temNomes() ? o.lugar(pag) : o.parte() + " " + (pag + 1) + de); parte.setText("Tela " + (tela + 1) + " de " + telas); andou = (pag + (tela + 1f) / telas) / o.n; on = false; }
     else {
       int k = 0, n = 0; for (Passo s : passos) if (s.i == passos.get(passo).i) { if (s == passos.get(passo)) k = n; n++; }
-      onde.setText(editando ? "Corrigindo quadros" : original ? "Página original" : inteira ? "Toque num quadro" : "Quadro " + (passos.get(passo).i + 1) + " de " + qs.size()); parte.setText((!editando && !on && n > 1 ? "Parte " + (k + 1) + ", página " : "Página ") + (pag + 1) + de); andou = (pag + (passo + 1f) / passos.size()) / o.n;
+      onde.setText(editando ? "Corrigindo quadros" : original ? "Página original" : inteira ? "Página inteira" : "Quadro " + (passos.get(passo).i + 1) + " de " + qs.size()); parte.setText((!editando && !inteira && n > 1 ? "Parte " + (k + 1) + ", página " : "Página ") + (pag + 1) + de); andou = (pag + (passo + 1f) / passos.size()) / o.n;
     }
     bInteira.setSelected(on); bInteira.setBackground(p.toca(on ? Pecas.forma(p.k.acc, p.px(24)) : null, p.px(24))); bInteira.setImageTintList(android.content.res.ColorStateList.valueOf(on ? p.k.sobre : p.k.ink)); Pecas.liga(bVolta, !editando); linha.invalidate();
   }
@@ -152,9 +167,11 @@ class Leitor extends LinearLayout {
   void mudouMarca() { if (chegou) rotulo(); }
   void vaiMarca(JSONObject m) { fim.setVisibility(GONE); fala.setVisibility(GONE); aviso.setVisibility(GONE); if (!original) inteira = false; int i = Math.max(0, Math.min(o.n - 1, m.optInt("pag"))); alvo = m; vai(i, 0, 0, i); }
 
-  private void paginaInteira() {
-    if (!chegou || editando || o.epub) return; if (original) { usaModo(true); vai(pag, e().optDouble("frac", 0)); return; } if (texto) { usaModo(false); original = inteira = true; pg = null; vai(pag, 0); return; } inteira = !inteira; aviso.setVisibility(GONE); fala.setVisibility(GONE); camera(true);
+  void paginaInteira() {
+    if (!chegou || editando || o.epub) return; if (original) { usaModo(true); vai(pag, e().optDouble("frac", 0)); return; } if (texto) { usaModo(false); original = inteira = true; pg = null; vai(pag, 0); return; } inteira = !inteira; aviso.setVisibility(GONE); fala.setVisibility(GONE); camera(true); if (inteira) dica("dicaPagina", "Arraste para virar a página. Tocar abre o quadro.");
   }
+  /** Lembrete do que o gesto faz, só nas duas primeiras vezes. */
+  private void dica(String k, String s) { int n = t.estado.n(k, 0); if (tut != null || n >= 2) return; t.estado.poe(k, n + 1); avisa(s, 5000); }
 
   // ---- Andar ----
   void anda(int d) {
@@ -174,13 +191,13 @@ class Leitor extends LinearLayout {
     Button d = p.botao("Ler de novo", false), v = p.botao("Voltar à estante", x == null); d.setOnClickListener(z -> { Estado.poe(e(), "fim", 0); fim.setVisibility(GONE); inteira = false; if (original) usaModo(true); vai(0, 0); }); v.setOnClickListener(z -> fecha()); l = new LayoutParams(w, -2); l.bottomMargin = p.px(12); fim.addView(d, l); fim.addView(v, new LayoutParams(w, -2)); fim.setVisibility(VISIBLE);
   }
   /** Botão voltar do celular. Diz se havia algo para fechar. */
-  void volta() { if (fala.getVisibility() == VISIBLE) fala.setVisibility(GONE); else if (editando) edita(false); else fecha(); }
+  void volta() { if (fala.getVisibility() == VISIBLE) { if (tut != null) tut.anda(-1); else fala.setVisibility(GONE); } else if (editando) edita(false); else fecha(); }
 
   // ---- Balão ----
   private void amplia(Motor.Balao b) {
     float W = palco.getWidth(), H = palco.getHeight(), k = Math.min(Math.min((W - p.px(24)) / b.w, (H - p.px(130)) / b.h), 5 * W / pg.mapa.getWidth()); int w = Math.round(b.w * k), h = Math.round(b.h * k); JSONObject e = e(); int eu = vez;
     LinearLayout c = new LinearLayout(t); c.setOrientation(VERTICAL); c.setGravity(Gravity.CENTER_HORIZONTAL); c.setClipChildren(false); ImageView im = new ImageView(t); im.setImageBitmap(b.mapa); im.setScaleType(ImageView.ScaleType.FIT_XY); im.setContentDescription("Balão ampliado"); c.addView(im, new LayoutParams(w, h));
-    TextView nota = p.texto("", 16, 400, p.k.ink); nota.setGravity(Gravity.CENTER); nota.setMaxWidth(p.px(360)); nota.setVisibility(GONE); LayoutParams l = new LayoutParams(-2, -2); l.topMargin = p.px(16); c.addView(nota, l); Button bt = p.botao("Traduzir", true); l = new LayoutParams(-2, -2); l.topMargin = p.px(16); c.addView(bt, l);
+    TextView nota = p.texto("", 16, 400, p.k.ink); nota.setGravity(Gravity.CENTER); nota.setMaxWidth(p.px(360)); nota.setVisibility(GONE); LayoutParams l = new LayoutParams(-2, -2); l.topMargin = p.px(16); c.addView(nota, l); Button bt = p.botao("Traduzir", true); if (tut != null) bt.setVisibility(GONE); l = new LayoutParams(-2, -2); l.topMargin = p.px(16); c.addView(bt, l);
     fala.removeAllViews(); fala.setClipChildren(false); fala.addView(c, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER)); fala.setVisibility(VISIBLE); im.setScaleX(.5f); im.setScaleY(.5f); im.setAlpha(0f); im.animate().scaleX(1).scaleY(1).alpha(1).setDuration(200).setInterpolator(new DecelerateInterpolator());
     // Traduzir este lembra a escolha: os próximos balões do mesmo quadrinho já vêm traduzidos.
     Traducao.Fala[] r = {null}; boolean[] pt = {false}; Runnable mostra = () -> { pt[0] = !pt[0]; im.setImageBitmap(pt[0] && r[0].mapa != null ? r[0].mapa : b.mapa); String s = (pt[0] && r[0].mapa == null ? r[0].pt : "") + (pt[0] && r[0].certeza < 60 ? (r[0].mapa == null ? "\n\n" : "") + "A letra está difícil de ler: a tradução pode ter erro." : ""); nota.setText(s); nota.setVisibility(s.isEmpty() ? GONE : VISIBLE); bt.setText(pt[0] ? "Ver original" : "Ver em português"); im.setContentDescription(pt[0] ? r[0].pt : "Balão ampliado"); };
@@ -197,11 +214,11 @@ class Leitor extends LinearLayout {
   }
   void escolheuLingua(String li) { if (li != null && !texto && t.pacotes.instalado(li)) t.traducao.prepara(li); else if (li == null) t.traducao.solta(); }
   private int acha(float x, float y) { for (int i = 0; i < qs.size(); i++) { float[] q = qs.get(i); if (x >= q[0] && x <= q[0] + q[2] && y >= q[1] && y <= q[1] + q[3]) return i; } return -1; }
-  private void toque(float x, float y) {
+  void toque(float x, float y) {
     if (original) { paginaInteira(); return; } if (texto) { anda(x < palco.getWidth() * .28f ? -1 : 1); return; } if (fala.getVisibility() == VISIBLE) { fala.setVisibility(GONE); return; } if (pg == null) return; float u = (x - mx) / ms, v = (y - my) / ms;
-    if (inteira) { int i = acha(u, v); if (i >= 0) { inteira = false; passo = prim(i); camera(true); guarda(); } return; }
-    float[] q = passos.get(passo).q; if (!(u > q[0] && u < q[0] + q[2] && v > q[1] && v < q[1] + q[3])) { anda(1); return; }
-    int eu = vez, aqui = passo; Motor.Pagina g = pg; t.ja(() -> { Motor.Balao b = null; try { b = t.motor.balao(g, u, v); } catch (RuntimeException | OutOfMemoryError z) { } Motor.Balao r = b; t.runOnUiThread(() -> { if (eu != vez || aqui != passo || !aberto || fim.getVisibility() == VISIBLE) return; if (r == null) { anda(1); return; } aviso.setVisibility(GONE); amplia(r); }); });
+    if (inteira) { int i = acha(u, v); if (i >= 0) { inteira = false; passo = prim(i); camera(true); guarda(); dica("dicaQuadro", "Agora é quadro a quadro. Para virar páginas, volte à página inteira e arraste."); } if (tut != null) tut.quadro(i >= 0); return; }
+    float[] q = passos.get(passo).q; if (!(u > q[0] && u < q[0] + q[2] && v > q[1] && v < q[1] + q[3])) { if (tut != null) tut.balao(false); else anda(1); return; }
+    int eu = vez, aqui = passo; Motor.Pagina g = pg; t.ja(() -> { Motor.Balao b = null; try { b = t.motor.balao(g, u, v); } catch (RuntimeException | OutOfMemoryError z) { } Motor.Balao r = b; t.runOnUiThread(() -> { if (eu != vez || aqui != passo || !aberto || fim.getVisibility() == VISIBLE) return; if (tut != null) { if (!tut.querBalao()) return; if (r != null) amplia(r); tut.balao(r != null); return; } if (r == null) { anda(1); return; } aviso.setVisibility(GONE); amplia(r); }); });
   }
 
   // ---- Corrigir quadros ----
@@ -237,7 +254,7 @@ class Leitor extends LinearLayout {
   class Palco extends FrameLayout {
     private final Paint pc = new Paint(Paint.ANTI_ALIAS_FLAG); private float ix, iy; private boolean dedo;
     Palco(Tela t) { super(t); setWillNotDraw(false); setFocusable(true); setFocusableInTouchMode(true); setDefaultFocusHighlightEnabled(false); }
-    @Override public boolean performClick() { super.performClick(); anda(1); return true; }
+    @Override public boolean performClick() { super.performClick(); pede(1); return true; }
     @Override protected void onSizeChanged(int w, int h, int a, int d) { post(() -> { if (!aberto || !chegou || getWidth() == 0) return; if (texto) { refazTexto(); return; } if (pg == null) return; int i = passos.get(passo).i; if (!editando) monta(); if (passo >= passos.size() || passos.get(passo).i != i) passo = prim(i); camera(false); }); }
     @Override public boolean onTouchEvent(MotionEvent e) {
       if (!chegou) return true; float x = e.getX(), y = e.getY(), u = (x - mx) / ms, v = (y - my) / ms;
@@ -247,7 +264,7 @@ class Leitor extends LinearLayout {
         case MotionEvent.ACTION_CANCEL: dedo = false; if (editando) editaSobe(); return true;
         case MotionEvent.ACTION_UP:
           if (editando) { editaSobe(); return true; } if (!dedo || fim.getVisibility() == VISIBLE) return true; dedo = false; float dx = x - ix, dy = y - iy;
-          if (Math.abs(dx) > p.px(45) && Math.abs(dx) > Math.abs(dy)) anda((dx < 0) != (!texto && sentido()) ? 1 : -1); else if (Math.hypot(dx, dy) < p.px(14)) toque(x, y); return true;
+          if (Math.abs(dx) > p.px(45) && Math.abs(dx) > Math.abs(dy)) pede((dx < 0) != (!texto && sentido()) ? 1 : -1); else if (Math.hypot(dx, dy) < p.px(14)) { if (tut != null) tut.toca(x, y); else toque(x, y); } return true;
         default: return true;
       }
     }

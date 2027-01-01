@@ -10,9 +10,11 @@ Leitor de HQ, mangá e livro para Android, feito para ninguém precisar dar zoom
 
 - **Um quadro por vez.** A página é dividida em quadros e cada um ocupa a tela. Quadros largos aparecem em partes, com a letra maior.
 - **Balão ampliado.** Toque numa fala para ler em letra grande. Falas em inglês podem ser traduzidas para o português, sem internet. Espanhol, francês, italiano, alemão e japonês são pacotes que você baixa se quiser.
+- **Tutorial que se aprende fazendo.** Na primeira vez, um quadrinho de exemplo ensina os gestos, um por um. Depois ele fica em Ajustes.
 - **Livro com letra grande.** PDF e EPUB viram texto corrido, no tamanho que você escolher. O EPUB é dividido pelo sumário dele: atos e capítulos aparecem com o nome que têm.
 - **Marcadores.** Marque a tela ou o quadro que está lendo e volte a ele depois.
-- **Acha seus arquivos sozinho.** CBZ, CBR, PDF e EPUB do celular aparecem na estante. PDF que não parece HQ, mangá nem livro fica à parte, em "Outros PDFs".
+- **Acha seus arquivos sozinho.** CBZ, CBR, PDF e EPUB do celular aparecem na estante. O que você está lendo já está lá quando o app abre, sem esperar a busca. PDF que não parece HQ, mangá nem livro fica à parte, em "Outros PDFs".
+- **Busca na estante.** A lupa acha pelo título, autor, nome do arquivo ou pasta. Baixou algo agora? O botão de recarregar, ao lado de Ajustes, procura arquivos novos na hora.
 - **Séries.** Volumes da mesma coleção ficam empilhados, e o fim de um leva ao próximo.
 - **Leitura sem interrupção.** Ao abrir uma HQ, os avisos ficam quietos. Dá para deixar passar só o essencial ou calar tudo, inclusive ligações. Ao fechar, tudo volta ao normal.
 - **Doze temas em vidro.** O padrão usa as cores do que você está lendo.
