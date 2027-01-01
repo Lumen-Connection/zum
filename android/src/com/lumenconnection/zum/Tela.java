@@ -41,7 +41,9 @@ public class Tela extends Activity {
   @Override protected void onCreate(Bundle b) {
     super.onCreate(b); estado = new Estado(this); acervo = new Acervo(this); motor = new Motor(acervo); minis = new Miniaturas(this, acervo, estado); capas = new Capas(this); traducao = new Traducao(this); pacotes = new Pacotes(new File(getFilesDir(), "pacotes")); ajustes = new Ajustes(this); filtro = new Filtro(this); versao = new Versao(this);
     silencio = new Silencio(this); silencio.desliga(); Thread.UncaughtExceptionHandler antes = Thread.getDefaultUncaughtExceptionHandler(); Thread.setDefaultUncaughtExceptionHandler((th, e) -> { try { silencio.desliga(); } catch (Throwable x) { } antes.uncaughtException(th, e); });
-    cores = Temas.usa(estado); raiz = new FrameLayout(this); setContentView(raiz); raiz.addView(folha = new Folha(this)); raiz.addView(leitor = new Leitor(this)); raiz.addView(estante = new Estante(this)); raiz.addView(sobre = new FrameLayout(this)); pinta(); estante.refaz(); ajustes.mandaPaz();
+    cores = Temas.usa(estado); raiz = new FrameLayout(this); setContentView(raiz); raiz.addView(folha = new Folha(this)); raiz.addView(leitor = new Leitor(this)); raiz.addView(estante = new Estante(this)); raiz.addView(sobre = new FrameLayout(this)); pinta(); estante.refaz();
+    if (estado.n("avisos", 1) == 2) { estado.d.remove("calar"); estado.d.remove("calaLig"); estado.d.remove("pazVista"); estado.poe("avisos", 1); } // "Eu escolho" saiu na 0.1.2: vira "Só o essencial", e a leitura pede a permissão se faltar
+    ajustes.mandaPaz();
     larg = largura(); raiz.addOnLayoutChangeListener((v, l, t, r, x, a, c, d, e) -> { if (r - l != larg && r > l) { larg = r - l; raiz.post(this::mudou); } }); Migra.seFalta(this);
   }
 
@@ -92,14 +94,14 @@ public class Tela extends Activity {
   }
   /** Só cala com a leitura aberta na tela: atender uma ligação ou trocar de app já devolve os avisos. */
   void cala() { if (lendo() && naTela) silencio.liga(); else silencio.desliga(); }
-  void pedeCalar(int modo) { try { startActivity(silencio.pedido(modo)); } catch (RuntimeException e) { startActivity(new Intent(Settings.ACTION_SETTINGS)); } }
+  void pedeCalar() { try { startActivity(silencio.pedido()); } catch (RuntimeException e) { startActivity(new Intent(Settings.ACTION_SETTINGS)); } }
 
   // ---- Arquivos do celular ----
   boolean temAcesso() { return Build.VERSION.SDK_INT >= 30 ? Environment.isExternalStorageManager() : checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED; }
   void busca() { busca(null); }
   private void busca(Runnable fim) {
     acervo.busca(temAcesso(), r -> runOnUiThread(() -> {
-      if (isDestroyed()) return; if (!r.erro) { List<Obra> n = new ArrayList<>(r.obras); n.addAll(Acervo.exemplos()); obras = n; filtro.ronda(); } estante.achou(r); if (fim != null) fim.run(); capas.ronda();
+      if (isDestroyed()) return; if (!r.erro) { List<Obra> n = new ArrayList<>(r.obras); estado.paraPartes(n); n.addAll(Acervo.exemplos()); obras = n; filtro.ronda(); } estante.achou(r); if (fim != null) fim.run(); capas.ronda();
     }));
   }
   void pedeAcesso() {

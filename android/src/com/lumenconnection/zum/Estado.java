@@ -54,6 +54,22 @@ class Estado {
   /** Ao religar a internet, tenta de novo o que não achou. */
   void esqueceVazios() { for (Iterator<String> i = gaveta("dados").keys(); i.hasNext();) { JSONObject v = gaveta("dados").optJSONObject(i.next()); if (v == null || (!v.has("img") && !v.has("fixo"))) i.remove(); } salva(); }
 
+  /** Até a 0.1.1 a parte de um EPUB era um arquivo de dentro dele; agora é um item do sumário. Leva o progresso uma vez só. */
+  void paraPartes(java.util.List<Obra> os) {
+    boolean mudou = false;
+    for (Obra o : os) { JSONObject e = o.epub ? gaveta("livros").optJSONObject(o.id) : null; if (e == null || e.optInt("sec") == 1) continue; mudou = true; poe(e, "sec", 1); if (e.optInt("pag") == 0 && e.optDouble("frac", 0) == 0) continue; double[] r = o.livro.converte(e.optInt("pag"), e.optDouble("frac", 0)); poe(e, "pag", (int) r[0]); poe(e, "frac", r[1]); }
+    if (mudou) salva();
+  }
+
+  // ---- Marcadores ----
+  /** Na ordem da leitura. Cada um tem `pag`, o texto `txt` e o lugar nela: `pos` no livro, `q` (quadro) no quadrinho. */
+  java.util.List<JSONObject> marcas(String id) {
+    java.util.List<JSONObject> r = new java.util.ArrayList<>(); JSONArray a = ve(id).optJSONArray("marcas"); if (a != null) for (int i = 0; i < a.length(); i++) if (a.optJSONObject(i) != null) r.add(a.optJSONObject(i));
+    r.sort((x, y) -> x.optInt("pag") != y.optInt("pag") ? x.optInt("pag") - y.optInt("pag") : Double.compare(x.optDouble("pos", x.optInt("q")), y.optDouble("pos", y.optInt("q")))); return r;
+  }
+  void marca(String id, JSONObject m) { JSONObject e = livro(id); JSONArray a = e.optJSONArray("marcas"); if (a == null) poe(e, "marcas", a = new JSONArray()); a.put(m); salva(); }
+  void desmarca(String id, JSONObject m) { JSONArray a = ve(id).optJSONArray("marcas"); if (a == null) return; for (int i = a.length() - 1; i >= 0; i--) if (a.opt(i) == m) a.remove(i); salva(); }
+
   /** Junta o que veio da versão em HTML. O que já existe aqui vale mais. */
   void junta(JSONObject velho) {
     for (Iterator<String> i = velho.keys(); i.hasNext();) {

@@ -1,8 +1,6 @@
 package com.lumenconnection.zum;
 
-import android.content.res.ColorStateList;
 import android.graphics.*;
-import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.View;
@@ -10,13 +8,12 @@ import android.view.ViewGroup;
 import android.widget.*;
 import java.util.*;
 import java.util.function.Consumer;
-import org.json.JSONArray;
 import org.json.JSONObject;
 
 /** Os painéis que sobem de baixo: ajustes do app, da leitura, ícone, avisos, idiomas, ficha e série. */
 class Ajustes {
-  private static final Object[][] JEITOS = {{1, "Só o essencial", "Passam ligações, mensagens, alarmes e agenda."}, {2, "Eu escolho", "Você marca os apps que ficam quietos."}, {3, "Silêncio total", "Nada passa, nem ligação nem alarme. Só a sua música."}, {0, "Não mexer", "Os avisos chegam como sempre."}};
-  private final Tela t; private List<Silencio.App> apps; private Painel abertoPaz, abertoIdiomas;
+  private static final Object[][] JEITOS = {{1, "Só o essencial", "Passam ligações, mensagens, alarmes e agenda."}, {3, "Silêncio total", "Nada passa, nem ligação nem alarme. Só a sua música."}, {0, "Não mexer", "Os avisos chegam como sempre."}};
+  private final Tela t; private Painel abertoPaz, abertoIdiomas;
   private final Map<String, String> andamento = new HashMap<>(), erros = new HashMap<>();
   Ajustes(Tela t) { this.t = t; }
 
@@ -67,6 +64,7 @@ class Ajustes {
   void leitura() {
     Leitor r = t.leitor; Obra o = r.o; t.painel(q -> {
       Pecas p = q.p; Estado e = t.estado; boolean livro = r.comoLivro(); q.corpo.addView(p.titulo("Ajustes da leitura"));
+      Button mk = p.botao(r.marcada() != null ? "Tirar marcador" : "Marcar aqui", false), ms = p.botao("Marcadores: " + e.marcas(o.id).size(), false); mk.setOnClickListener(v -> { r.marca(); q.refaz(); }); ms.setOnClickListener(v -> marcadores(q)); q.corpo.addView(p.dupla(mk, ms), p.larg(16, 0)); if (o.temNomes()) vai(q, "Sumário", () -> sumario(q));
       if (!o.epub) { rotulo(q, "Jeito de ler"); q.corpo.addView(p.chave(livro ? 1 : 0, v -> { r.mudaModo(v == 1); q.refaz(); }, new Object[]{"Quadro a quadro", 0}, new Object[]{"Livro, letra grande", 1})); }
       if (livro) {
         rotulo(q, "Tamanho da letra: " + e.n("letra", 24)); TextView nome = (TextView) q.corpo.getChildAt(q.corpo.getChildCount() - 1); Button a = p.botao("A", false), b = p.botao("A", false); p.letra(a, 16, 600); p.letra(b, 28, 600); a.setContentDescription("Diminuir a letra"); b.setContentDescription("Aumentar a letra");
@@ -78,10 +76,26 @@ class Ajustes {
         rotulo(q, "Idioma dos balões"); vai(q, nomeLingua(e.lingua(o.id)), () -> qualLingua(q::refaz)); ((LinearLayout.LayoutParams) q.corpo.getChildAt(q.corpo.getChildCount() - 1).getLayoutParams()).topMargin = 0;
       }
       rotulo(q, "Conforto noturno"); q.corpo.addView(p.barra(12, e.n("luz", 0) / 5, "Conforto noturno", v -> { e.poe("luz", v * 5); r.aplicaLuz(); }, v -> { }));
-      rotulo(q, "Ir para: " + o.parte().toLowerCase(Locale.ROOT) + " " + (r.pag + 1)); TextView alvo = (TextView) q.corpo.getChildAt(q.corpo.getChildCount() - 1); q.corpo.addView(p.barra(Math.max(1, o.n - 1), r.pag, "Ir para", v -> alvo.setText("Ir para: " + o.parte().toLowerCase(Locale.ROOT) + " " + (Math.min(o.n - 1, v) + 1)), v -> r.pulaPara(Math.min(o.n - 1, v)))); Button tema = p.botao("Trocar tema", false); tema.setOnClickListener(v -> { q.fecha(); temas(); });
+      rotulo(q, "Ir para: " + o.lugar(r.pag)); TextView alvo = (TextView) q.corpo.getChildAt(q.corpo.getChildCount() - 1); q.corpo.addView(p.barra(Math.max(1, o.n - 1), r.pag, "Ir para", v -> alvo.setText("Ir para: " + o.lugar(Math.min(o.n - 1, v))), v -> r.pulaPara(Math.min(o.n - 1, v)))); Button tema = p.botao("Trocar tema", false); tema.setOnClickListener(v -> { q.fecha(); temas(); });
       if (livro) q.corpo.addView(tema, p.larg(12, 0)); else { Button c = p.botao("Corrigir quadros", false); c.setOnClickListener(v -> { q.fecha(); r.edita(true); }); q.corpo.addView(p.dupla(c, tema), p.larg(12, 0)); }
       vai(q, avisos(), this::paz); pronto(q, "Continuar lendo");
     });
+  }
+
+  /** As partes do livro pelo nome. `de` é o painel de ajustes, que fecha junto quando a pessoa escolhe. */
+  private void sumario(Painel de) {
+    Leitor r = t.leitor; Obra o = r.o; t.painel(q -> { q.corpo.addView(q.p.titulo("Sumário"), q.p.larg(0, 8)); for (int i = 0; i < o.n; i++) { int k = i; q.corpo.addView(opcao(q, o.lugar(i), null, i == r.pag, () -> { q.fecha(); de.fecha(); r.pulaPara(k); }), q.p.larg(8, 0)); } pronto(q, "Pronto"); });
+  }
+  private void marcadores(Painel de) {
+    Leitor r = t.leitor; Obra o = r.o; Painel a = t.painel(q -> {
+      Pecas p = q.p; List<JSONObject> ms = t.estado.marcas(o.id); q.corpo.addView(p.titulo("Marcadores"), p.larg(0, 8)); if (ms.isEmpty()) q.corpo.addView(p.texto("Nenhum ainda. " + (o.epub ? "Toque na fita, ao lado de Ajustes, para marcar a tela que está lendo." : "Toque em “Marcar aqui”, nos ajustes da leitura."), 16, 400, p.k.ink), p.larg(8, 0));
+      for (JSONObject m : ms) {
+        String nome = o.lugar(Math.min(o.n - 1, m.optInt("pag"))); nome = nome.substring(0, 1).toUpperCase(Locale.ROOT) + nome.substring(1); LinearLayout l = new LinearLayout(t); l.setGravity(Gravity.CENTER_VERTICAL); l.addView(opcao(q, nome, m.optString("txt"), false, () -> { q.fecha(); de.fecha(); r.vaiMarca(m); }), new LinearLayout.LayoutParams(0, -2, 1));
+        ImageButton x = p.icone(R.drawable.i_fecha, "Tirar o marcador: " + nome); x.setOnClickListener(v -> { t.estado.desmarca(o.id, m); r.mudouMarca(); q.refaz(); }); l.addView(x, p.px(48), p.px(48)); q.corpo.addView(l, p.larg(8, 0));
+      }
+      pronto(q, "Pronto");
+    });
+    a.aoFechar = de::refaz;
   }
 
   // ---- Idiomas dos balões ----
@@ -116,29 +130,18 @@ class Ajustes {
 
   // ---- Avisos durante a leitura ----
   private String avisos() { int m = t.estado.n("avisos", 1); for (Object[] j : JEITOS) if ((int) j[0] == m) return "Avisos ao ler: " + ((String) j[1]).toLowerCase(Locale.ROOT) + (t.silencio.pode(m) ? "" : " (falta permitir)"); return "Avisos ao ler"; }
-  private Set<String> calados() { Set<String> r = new LinkedHashSet<>(); JSONArray a = t.estado.d.optJSONArray("calar"); if (a != null) for (int i = 0; i < a.length(); i++) r.add(a.optString(i)); return r; }
   /** Entrega a escolha para quem cala os avisos e aplica se a leitura está aberta. */
-  void mandaPaz() { t.silencio.guarda(t.estado.n("avisos", 1), calados(), t.estado.n("calaLig", 0) == 1); t.cala(); }
-  private void pedeApps() { if (apps == null) new Thread(() -> { List<Silencio.App> r = t.silencio.apps(); t.runOnUiThread(() -> { apps = r; if (t.estado.d.optJSONArray("calar") == null) { JSONArray a = new JSONArray(); for (Silencio.App x : r) if (x.distrai) a.put(x.pacote); t.estado.poe("calar", a); mandaPaz(); } if (abertoPaz != null) abertoPaz.refaz(); }); }, "apps").start(); }
+  void mandaPaz() { t.silencio.guarda(t.estado.n("avisos", 1)); t.cala(); }
   void voltou() { if (abertoPaz != null) abertoPaz.refaz(); }
   void paz() {
-    if (abertoPaz != null) return; if (t.estado.n("avisos", 1) == 2) pedeApps();
+    if (abertoPaz != null) return;
     Painel a = t.painel(q -> {
       Pecas p = q.p; int m = t.estado.n("avisos", 1); boolean falta = !t.silencio.pode(m); q.corpo.addView(p.titulo("Avisos durante a leitura")); q.corpo.addView(p.texto("Tudo volta ao normal quando você fecha a leitura ou sai do app.", 16, 400, p.k.ink), p.larg(8, 8));
-      for (Object[] j : JEITOS) { int v = (int) j[0]; q.corpo.addView(opcao(q, (String) j[1], (String) j[2], v == m, () -> { t.estado.poe("avisos", v); mandaPaz(); if (v == 2) pedeApps(); q.refaz(); }), p.larg(8, 0)); }
-      if (m == 2 && !falta && apps != null) {
-        rotulo(q, "Ficam quietos"); Set<String> c = calados(); marca(q, "Toque das ligações", null, t.estado.n("calaLig", 0) == 1, v -> { t.estado.poe("calaLig", v ? 1 : 0); mandaPaz(); }); List<Silencio.App> ordem = new ArrayList<>(); for (Silencio.App x : apps) if (c.contains(x.pacote)) ordem.add(x); for (Silencio.App x : apps) if (!c.contains(x.pacote)) ordem.add(x);
-        for (Silencio.App x : ordem) marca(q, x.nome, x, c.contains(x.pacote), v -> { Set<String> s = calados(); if (v) s.add(x.pacote); else s.remove(x.pacote); t.estado.poe("calar", new JSONArray(s)); mandaPaz(); });
-      }
-      if (falta) { q.corpo.addView(p.texto(m == 2 ? "O Android pede sua permissão: ligue o Zum em “Acesso a notificações”. Se aparecer “configuração restrita”, abra as informações do app Zum, toque no menu ⋮ e em “Permitir configurações restritas”." : "O Android pede sua permissão: ligue o Zum em “Não perturbe”.", 16, 400, p.k.ink), p.larg(16, 12)); Button b = p.botao("Permitir no Android", true), n = p.botao("Agora não", false); b.setOnClickListener(v -> t.pedeCalar(m)); n.setOnClickListener(v -> q.fecha()); q.corpo.addView(b); q.corpo.addView(n, p.larg(8, 0)); } else pronto(q, "Pronto");
+      for (Object[] j : JEITOS) { int v = (int) j[0]; q.corpo.addView(opcao(q, (String) j[1], (String) j[2], v == m, () -> { t.estado.poe("avisos", v); mandaPaz(); q.refaz(); }), p.larg(8, 0)); }
+      if (falta) { q.corpo.addView(p.texto("O Android pede sua permissão: ligue o Zum em “Não perturbe”.", 16, 400, p.k.ink), p.larg(16, 12)); Button b = p.botao("Permitir no Android", true), n = p.botao("Agora não", false); b.setOnClickListener(v -> t.pedeCalar()); n.setOnClickListener(v -> q.fecha()); q.corpo.addView(b); q.corpo.addView(n, p.larg(8, 0)); } else pronto(q, "Pronto");
     });
     abertoPaz = a; a.aoFechar = () -> abertoPaz = null;
   }
-  private void marca(Painel q, String nome, Silencio.App app, boolean on, Consumer<Boolean> f) {
-    Pecas p = q.p; LinearLayout l = new LinearLayout(t); l.setGravity(Gravity.CENTER_VERTICAL); l.setMinimumHeight(p.px(52)); ImageView i = new ImageView(t); if (app == null) { i.setImageResource(R.drawable.i_fone); i.setImageTintList(ColorStateList.valueOf(p.k.ink)); i.setPadding(p.px(6), p.px(6), p.px(6), p.px(6)); } else t.ja(() -> { Drawable d = t.getPackageManager().getApplicationIcon(app.info); t.runOnUiThread(() -> i.setImageDrawable(d)); }); l.addView(i, p.px(36), p.px(36));
-    CheckBox c = new CheckBox(t); c.setText(nome); p.letra(c, 16, 400); c.setTextColor(p.k.ink); c.setButtonDrawable(null); c.setCompoundDrawablesRelativeWithIntrinsicBounds(null, null, caixa(), null); c.setCompoundDrawableTintList(ColorStateList.valueOf(p.k.acc)); c.setChecked(on); c.setPadding(p.px(14), 0, 0, 0); c.setMinHeight(p.px(52)); c.setOnCheckedChangeListener((v, s) -> f.accept(s)); l.addView(c, new LinearLayout.LayoutParams(0, -2, 1)); q.corpo.addView(l);
-  }
-  private Drawable caixa() { android.content.res.TypedArray a = t.obtainStyledAttributes(new int[]{android.R.attr.listChoiceIndicatorMultiple}); Drawable d = a.getDrawable(0); a.recycle(); return d; }
 
   // ---- Série e ficha ----
   void serie(String chave) {

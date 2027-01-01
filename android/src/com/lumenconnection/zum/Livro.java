@@ -13,7 +13,12 @@ import java.util.zip.ZipFile;
 
 /** O livro em letra grande, dividido em telas. EPUB é texto de verdade; PDF e escaneado remontam as palavras da página. */
 class Livro extends View {
-  interface Telas { int n(); void pinta(Canvas c, int i); String le(int i); }
+  interface Telas {
+    int n(); void pinta(Canvas c, int i); String le(int i);
+    /** Onde a tela `i` começa, de 0 a 1. No EPUB conta letras, e por isso não muda com o tamanho delas. */
+    default double pos(int i) { return (double) i / n(); }
+    default int em(double pos) { int i = n() - 1; while (i > 0 && pos(i) > pos + 1e-9) i--; return i; }
+  }
   static class Medida { int larg, alt; float letra, dens; }
   // papel, tinta
   static final int[][] PAPEL = {{0xfffffdf7, 0xff191714}, {0xfff1e2c4, 0xff3d2c18}, {0xff121214, 0xffd6d2ca}};
@@ -96,10 +101,11 @@ class Livro extends View {
 
     /** Roda fora da tela principal: um capítulo longo leva um tempo para quebrar em linhas. */
     DeTexto(Tela t, Livro dono, Obra o, int i, Medida d, int cor) throws Exception {
-      this.t = t; this.dono = dono; id = o.id; alt = d.alt; larg = d.larg; String cam = o.ordem.get(i);
+      this.t = t; this.dono = dono; id = o.id; alt = d.alt; larg = d.larg; SpannableStringBuilder x = new SpannableStringBuilder(); boolean temFigura = false;
       try (ZipFile z = t.acervo.epub(o.id)) {
-        ZipEntry e = z.getEntry(cam); if (e == null) throw new java.io.FileNotFoundException(cam); String s = Motor.capitulo(Acervo.le(z, e)); int a = s.indexOf(0), b = s.indexOf(0, a + 1); String[] ims = s.substring(a + 1, b).split("\n"); SpannableStringBuilder x = new SpannableStringBuilder(s.substring(b + 1));
-        URI base = new URI(null, null, "/" + cam, null); List<int[]> some = new ArrayList<>(); boolean temFigura = false;
+       for (int[] k0 : o.livro.pedacos(i)) { // um ato pode estar picado em vários arquivos
+        String cam = o.livro.ordem.get(k0[0]); ZipEntry e = z.getEntry(cam); if (e == null) throw new java.io.FileNotFoundException(cam); String s = Motor.capitulo(Partes.recorta(Acervo.le(z, e), k0[1], k0[2])); int a = s.indexOf(0), b = s.indexOf(0, a + 1); String[] ims = s.substring(a + 1, b).split("\n"); SpannableStringBuilder y = new SpannableStringBuilder(s.substring(b + 1));
+        URI base = new URI(null, null, "/" + cam, null); List<int[]> some = new ArrayList<>();
         for (String m : a == 0 ? new String[0] : s.substring(0, a).split(";")) {
           String[] v = m.split(","); int tipo = Integer.parseInt(v[0]), ini = Integer.parseInt(v[1]), fim = Integer.parseInt(v[2]), ex = Integer.parseInt(v[3]); List<Object> q = new ArrayList<>();
           switch (tipo) {
@@ -118,9 +124,11 @@ class Livro extends View {
             case 20: q.add(new StrikethroughSpan()); break;
             default:
           }
-          for (Object k : q) x.setSpan(k, ini, fim, Spanned.SPAN_INCLUSIVE_EXCLUSIVE);
+          for (Object k : q) y.setSpan(k, ini, fim, Spanned.SPAN_INCLUSIVE_EXCLUSIVE);
         }
-        Collections.reverse(some); for (int[] k : some) x.delete(k[0], Math.min(x.length(), k[1] + 1)); // imagem que não abre não deixa buraco
+        Collections.reverse(some); for (int[] k : some) y.delete(k[0], Math.min(y.length(), k[1] + 1)); // imagem que não abre não deixa buraco
+        if (y.length() > 0) { if (x.length() > 0 && x.charAt(x.length() - 1) != '\n') x.append('\n'); x.append(y); }
+       }
         vazio = !temFigura && x.toString().trim().isEmpty(); x.setSpan(new Ritmo(d.letra), 0, x.length(), Spanned.SPAN_INCLUSIVE_INCLUSIVE);
         TextPaint p = new TextPaint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG); p.setTypeface(Typeface.SERIF); p.setTextSize(d.letra); p.setColor(cor); String li = t.acervo.lingua(o.id); p.setTextLocale(li == null || li.isEmpty() || li.equals("und") || li.equals("pt") ? new Locale("pt", "BR") : Locale.forLanguageTag(li));
         l = StaticLayout.Builder.obtain(x, 0, x.length(), p, larg).setIncludePad(false).setBreakStrategy(Layout.BREAK_STRATEGY_SIMPLE).setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NORMAL).build();
@@ -144,6 +152,7 @@ class Livro extends View {
       Bitmap b = perto.get(f.nome); if (b != null || !pedidas.add(f.nome)) return b;
       t.faz(() -> { Bitmap m = null; try (ZipFile z = t.acervo.epub(id)) { m = Miniaturas.abre(Acervo.le(z, z.getEntry(f.nome)), Math.max(1, f.w)); } catch (Exception | OutOfMemoryError e) { android.util.Log.w("Zum", "figura", e); } Bitmap r = m; t.runOnUiThread(() -> { if (r != null) { perto.put(f.nome, r); pedidas.remove(f.nome); dono.invalidate(); } }); }); return null;
     }
+    @Override public double pos(int i) { return (double) l.getLineStart(Math.min(pag.get(i), l.getLineCount() - 1)) / Math.max(1, l.getText().length()); }
     @Override public int n() { return pag.size() - 1; }
     @Override public void pinta(Canvas c, int i) { int a = l.getLineTop(pag.get(i)), b = pag.get(i + 1) > pag.get(i) ? fimDaLinha(pag.get(i + 1) - 1) : a; c.save(); c.translate(0, -a); c.clipRect(-20, a, larg + 20, b); l.draw(c); c.restore(); }
     @Override public String le(int i) { int a = pag.get(i), b = pag.get(i + 1); return b > a ? l.getText().subSequence(l.getLineStart(a), l.getLineEnd(b - 1)).toString() : ""; }

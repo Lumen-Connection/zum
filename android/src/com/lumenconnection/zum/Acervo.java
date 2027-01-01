@@ -27,7 +27,7 @@ class Acervo {
   static class Achados { boolean acesso, erro; int ruins; final List<Obra> obras = new ArrayList<>(); }
   private static final Pattern IMG = Pattern.compile("(?i).+\\.(jpe?g|png|webp|gif|bmp|avif)$");
   private final Context ctx;
-  private final SharedPreferences conta;
+  private final SharedPreferences conta, partes;
   private final Digitais digitais;
   private final Map<String, Item> itens = new ConcurrentHashMap<>();
   private final ExecutorService fila = Executors.newSingleThreadExecutor();
@@ -36,7 +36,7 @@ class Acervo {
   // Último arquivo aberto, para não reabrir a cada página.
   private String aberto; private ZipFile zip; private List<ZipEntry> paginas; private PdfRenderer pdf; private File[] soltas;
 
-  Acervo(Context c) { ctx = c; conta = c.getSharedPreferences("contagem", 0);
+  Acervo(Context c) { ctx = c; conta = c.getSharedPreferences("contagem", 0); partes = c.getSharedPreferences("partes", 0);
     SharedPreferences d = c.getSharedPreferences("digitais", 0); digitais = new Digitais(k -> d.getString(k, null), (k, v) -> d.edit().putString(k, v).apply(), conta::contains);
   }
 
@@ -89,7 +89,7 @@ class Acervo {
   private Achados varre(boolean acesso) throws Exception {
     Achados sai = new Achados(); File meus = meus();
     Map<String, Item> novos = new HashMap<>(); Set<String> vistos = new HashSet<>();
-    SharedPreferences.Editor ed = conta.edit();
+    SharedPreferences.Editor ed = conta.edit(), ep2 = partes.edit();
     for (File raiz : raizes(acesso)) {
       Deque<File> pilha = new ArrayDeque<>(); pilha.push(raiz);
       while (!pilha.isEmpty()) {
@@ -110,16 +110,16 @@ class Acervo {
           int n = conta.getInt(id, -1);
           if (n < 0) { n = conta(f, tipo, comum); ed.putInt(id, n); }
           Epub ep = null;
-          if (tipo.equals("epub") && n > 0) { Item velho = itens.get(id); try { ep = velho != null ? velho.epub : Epub.abre(f); } catch (Exception e) { n = 0; } }
+          if (tipo.equals("epub") && n > 0) { Item velho = itens.get(id); try { if (velho != null) ep = velho.epub; else { String k = partes.getString(id, null); ep = Epub.abre(f, k); String g = ep.guarda(); if (!g.equals(k)) ep2.putString(id, g); } n = ep.partes.size(); } catch (Exception e) { n = 0; } }
           if (n == 0) { if (!comum) sai.ruins++; continue; }
           Item it = new Item(); it.f = f; it.pdf = tipo.equals("pdf"); it.rar = tipo.equals("rar"); it.n = n; it.epub = ep; novos.put(id, it);
           Obra o = new Obra(); o.id = id; o.arq = nome.substring(0, pt).replace('_', ' ').trim(); o.pasta = f.getParentFile().getName(); o.pdf = it.pdf; o.rar = it.rar; o.epub = ep != null; o.n = n; o.meu = f.getParentFile().equals(meus);
-          o.tipo = o.pdf ? "PDF" : o.epub ? "EPUB" : "Quadrinho"; if (ep != null) o.ordem = ep.ordem; o.titulo = Series.titulo(o); if (!o.pdf) o.ed = Series.edicao(o.arq, o.meu ? "" : o.pasta);
+          o.tipo = o.pdf ? "PDF" : o.epub ? "EPUB" : "Quadrinho"; o.livro = ep; o.titulo = Series.titulo(o); if (!o.pdf) o.ed = Series.edicao(o.arq, o.meu ? "" : o.pasta);
           sai.obras.add(o);
         }
       }
     }
-    ed.apply(); itens.keySet().retainAll(novos.keySet()); itens.putAll(novos);
+    ed.apply(); ep2.apply(); itens.keySet().retainAll(novos.keySet()); itens.putAll(novos);
     sai.obras.sort((a, b) -> natural(a.arq, b.arq)); return sai;
   }
 
@@ -133,7 +133,7 @@ class Acervo {
   private static int conta(File f, String tipo, boolean comum) {
     try {
       if (tipo.equals("pdf")) try (PdfRenderer p = abrePdf(f)) { return p.getPageCount(); }
-      if (tipo.equals("epub")) return Epub.abre(f).ordem.size();
+      if (tipo.equals("epub")) return Epub.abre(f, null).partes.size();
       if (tipo.equals("rar")) {
         String[] ns = Cbr.nomes(f); int n = ordem(ns).size(), total = 0;
         for (String x : ns) if (!x.isEmpty()) total++;

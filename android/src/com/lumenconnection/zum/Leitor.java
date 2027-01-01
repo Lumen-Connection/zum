@@ -16,7 +16,7 @@ class Leitor extends LinearLayout {
   /** Uma parada da leitura: o quadro `i`, mostrado inteiro (v = q) ou em partes. */
   private static class Passo { int i; float[] q, v; }
   private final Tela t; final Palco palco; private final Livro livro; private final View noite, luz; private final FrameLayout fala; private final TextView aviso; private final LinearLayout fim; private final LinearLayout ferr; private final FrameLayout nav;
-  private Pecas p; private TextView onde, parte, dica; private ImageButton bVolta, bInteira; private View linha; private float andou; private Button bNovo, bApaga, bOrdem, bDesfaz;
+  private Pecas p; private TextView onde, parte, dica; private ImageButton bVolta, bInteira, bMarca; private Livro.Telas folhas; private JSONObject alvo; private View linha; private float andou; private Button bNovo, bApaga, bOrdem, bDesfaz;
 
   Obra o; int pag; private int passo, telas = 1, tela, vez; private Motor.Pagina pg; private boolean aberto, inteira, editando, original, chegou; boolean texto;
   private List<float[]> qs = new ArrayList<>(); private final List<Passo> passos = new ArrayList<>(); private float mx, my, ms;
@@ -32,9 +32,9 @@ class Leitor extends LinearLayout {
     Temas.Cores c = Temas.leitura(t.cores); p = new Pecas(t, c); fala.setBackgroundColor(0xc70b0b12); p.letra(aviso, 16, 400); aviso.setTextColor(c.ink); aviso.setGravity(Gravity.CENTER); aviso.setPadding(p.px(20), p.px(12), p.px(20), p.px(12)); aviso.setMaxWidth(p.px(420)); aviso.setBackground(new Vidro(aviso, null, 0xf414141e, p.px(24), c));
     FrameLayout.LayoutParams a = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL); a.setMargins(p.px(16), 0, p.px(16), p.px(12)); aviso.setLayoutParams(a);
     nav.removeAllViews(); LayoutParams l = new LayoutParams(Math.min(t.largura() - p.px(20), p.px(560)), p.px(56)); l.gravity = Gravity.CENTER_HORIZONTAL; l.topMargin = p.px(4); l.bottomMargin = p.px(8); nav.setLayoutParams(l); nav.setBackground(new Vidro(nav, null, c.vidro, p.px(28), c)); nav.setPadding(p.px(4), p.px(4), p.px(4), p.px(4)); nav.setClipToOutline(true); nav.setOutlineProvider(new android.view.ViewOutlineProvider() { @Override public void getOutline(View v, Outline o) { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), p.px(28)); } });
-    LinearLayout b = new LinearLayout(t); b.setGravity(Gravity.CENTER_VERTICAL); ImageButton sai = p.icone(R.drawable.i_estante, "Voltar à estante"); sai.setOnClickListener(v -> fecha()); bVolta = p.icone(R.drawable.i_volta, "Quadro anterior"); bVolta.setOnClickListener(v -> anda(-1)); bInteira = p.icone(R.drawable.i_pagina, "Ver página inteira"); bInteira.setOnClickListener(v -> paginaInteira()); ImageButton aj = p.icone(R.drawable.i_ajustes, "Ajustes"); aj.setOnClickListener(v -> { if (chegou && !editando) t.ajustes.leitura(); });
-    onde = p.texto("", 16, 600, c.ink); parte = p.texto("", 14, 400, c.ink2); onde.setGravity(Gravity.CENTER); parte.setGravity(Gravity.CENTER); onde.setSingleLine(); parte.setSingleLine(); LinearLayout m = p.pilha(onde); m.addView(parte, p.larg(1, 0)); int q = p.px(48);
-    b.addView(sai, q, q); b.addView(bVolta, q, q); b.addView(m, new LayoutParams(0, -2, 1)); b.addView(bInteira, q, q); b.addView(aj, q, q); nav.addView(b, new FrameLayout.LayoutParams(-1, -1));
+    LinearLayout b = new LinearLayout(t); b.setGravity(Gravity.CENTER_VERTICAL); ImageButton sai = p.icone(R.drawable.i_estante, "Voltar à estante"); sai.setOnClickListener(v -> fecha()); bVolta = p.icone(R.drawable.i_volta, "Quadro anterior"); bVolta.setOnClickListener(v -> anda(-1)); bInteira = p.icone(R.drawable.i_pagina, "Ver página inteira"); bInteira.setOnClickListener(v -> paginaInteira()); bMarca = p.icone(R.drawable.i_marca, "Marcar esta tela"); bMarca.setOnClickListener(v -> marca()); ImageButton aj = p.icone(R.drawable.i_ajustes, "Ajustes"); aj.setOnClickListener(v -> { if (chegou && !editando) t.ajustes.leitura(); });
+    onde = p.texto("", 16, 600, c.ink); parte = p.texto("", 14, 400, c.ink2); onde.setGravity(Gravity.CENTER); parte.setGravity(Gravity.CENTER); onde.setSingleLine(); parte.setSingleLine(); onde.setEllipsize(android.text.TextUtils.TruncateAt.END); LinearLayout m = p.pilha(onde); m.addView(parte, p.larg(1, 0)); int q = p.px(48);
+    b.addView(sai, q, q); b.addView(bVolta, q, q); b.addView(m, new LayoutParams(0, -2, 1)); b.addView(bInteira, q, q); b.addView(bMarca, q, q); b.addView(aj, q, q); nav.addView(b, new FrameLayout.LayoutParams(-1, -1));
     Paint x = new Paint(Paint.ANTI_ALIAS_FLAG); linha = new View(t) { @Override protected void onDraw(Canvas g) { float w = getWidth(), h = getHeight(); x.setColor(c.fio); g.drawRoundRect(0, 0, w, h, h, h, x); x.setColor(c.acc); g.drawRoundRect(0, 0, w * andou, h, h, h, x); } }; FrameLayout.LayoutParams ll = new FrameLayout.LayoutParams(-1, p.px(3), Gravity.BOTTOM); ll.leftMargin = ll.rightMargin = p.px(24); ll.bottomMargin = -p.px(4); nav.addView(linha, ll); nav.setClipToPadding(false);
     montaFerramentas(c); aplicaLuz(); if (aberto && chegou) rotulo(); if (aberto) setBackground(texto ? new Escuro(c.fundo) : null);
   }
@@ -68,25 +68,25 @@ class Leitor extends LinearLayout {
     if (aviso.getText().toString().startsWith("Abrindo")) aviso.setVisibility(GONE); String k = texto ? "dicaL" : "dica"; if (t.estado.n(k, 0) == 1) return; t.estado.poe(k, 1);
     avisa(texto ? "Toque para avançar, ou na borda esquerda para voltar. O tamanho da letra fica em Ajustes." : "Toque para avançar. Toque num balão para ampliar a fala.", 7000);
   }
-  void fecha() { vez++; aberto = false; pg = null; livro.solta(); setVisibility(GONE); t.fechou(); }
+  void fecha() { vez++; aberto = false; pg = null; folhas = null; livro.solta(); setVisibility(GONE); t.fechou(); }
   private void usaModo(boolean on) { texto = on; original = inteira = false; livro.setVisibility(on ? VISIBLE : GONE); setBackground(on ? new Escuro(p.k.fundo) : null); if (on) t.folha.some(); else livro.solta(); palco.setContentDescription(on ? null : "Página. Toque para avançar."); }
   private final Runnable some = this::someAviso; private void someAviso() { aviso.setVisibility(GONE); }
   void avisa(String s, int ms) { aviso.setText(s); aviso.setVisibility(VISIBLE); removeCallbacks(some); postDelayed(some, ms); }
 
   // ---- Páginas ----
-  private void vai(int i, double lugar) { vai(i, lugar, 0, i); }
+  private void vai(int i, double lugar) { alvo = null; vai(i, lugar, 0, i); }
   private void vai(int i, double lugar, int pulos, int pedida) {
     int eu = ++vez; if (texto) { vaiTexto(i, lugar, pulos, pedida, eu); return; } Obra x = o; Motor.Pagina ja = t.motor.pronta(x.id, i); if (ja != null) { chega(i, ja, lugar, pulos, pedida); return; }
     t.faz(() -> { if (eu != vez) return; Motor.Pagina n = null; try { n = t.motor.pagina(x.id, i); } catch (Exception | OutOfMemoryError y) { android.util.Log.w("Zum", "página " + i, y); } Motor.Pagina r = n; t.runOnUiThread(() -> { if (eu != vez) return; if (r == null) pula(i, lugar, pulos, pedida, 5); else chega(i, r, lugar, pulos, pedida); }); });
   }
   /** Página estragada não pode travar a leitura. */
-  private void pula(int i, double lugar, int pulos, int pedida, int max) { int j = i + (chegou && i < pag ? -1 : 1); if (pulos < max && j >= 0 && j < o.n) vai(j, lugar, pulos + 1, pedida); else avisa("Não consegui abrir a " + o.parte().toLowerCase(Locale.ROOT) + " " + (pedida + 1) + ".", 4200); }
+  private void pula(int i, double lugar, int pulos, int pedida, int max) { int j = i + (chegou && i < pag ? -1 : 1); if (pulos < max && j >= 0 && j < o.n) vai(j, lugar, pulos + 1, pedida); else avisa("Não consegui abrir: " + o.lugar(Math.min(o.n - 1, pedida)) + ".", 4200); }
   private void chega(int i, Motor.Pagina n, double lugar, int pulos, int pedida) {
     boolean prim = !chegou; chegou = true; pag = i; pg = n; refaz((int) lugar); if (prim) ensina(); if (pulos > 0) avisa("A página " + (pedida + 1) + " está danificada e foi pulada.", 4200);
     int eu = vez; Obra x = o; if (i + 1 < x.n) t.faz(() -> { if (eu == vez) try { t.motor.pagina(x.id, i + 1); } catch (Exception | OutOfMemoryError y) { } });
   }
-  private void refaz(int lugar) { float[] q = t.quadros(o, pag, pg); qs.clear(); for (int k = 0; k < q.length; k += 4) qs.add(Arrays.copyOfRange(q, k, k + 4)); monta(); passo = lugar < 0 ? passos.size() - 1 : Math.min(lugar, passos.size() - 1); camera(false); guarda(); }
-  private void guarda() { JSONObject e = e(); Estado.poe(e, "frac", texto ? (double) tela / telas : e.optInt("pag") == pag ? e.optDouble("frac", 0) : 0); Estado.poe(e, "pag", pag); if (!texto) Estado.poe(e, "passo", passo); t.estado.poe("ultimo", o.id); }
+  private void refaz(int lugar) { float[] q = t.quadros(o, pag, pg); qs.clear(); for (int k = 0; k < q.length; k += 4) qs.add(Arrays.copyOfRange(q, k, k + 4)); monta(); JSONObject m = alvo; alvo = null; passo = m != null ? prim(m.optInt("q")) : lugar < 0 ? passos.size() - 1 : Math.min(lugar, passos.size() - 1); camera(false); guarda(); }
+  private void guarda() { JSONObject e = e(); Estado.poe(e, "frac", texto ? (double) tela / telas : e.optInt("pag") == pag ? e.optDouble("frac", 0) : 0); Estado.poe(e, "pag", pag); if (o.epub) Estado.poe(e, "sec", 1); if (!texto) Estado.poe(e, "passo", passo); t.estado.poe("ultimo", o.id); }
 
   /** Quadro largo em tela em pé vira 2 ou 3 passos com sobra entre eles, para a letra crescer. */
   private void monta() {
@@ -103,8 +103,9 @@ class Leitor extends LinearLayout {
     int[] a = new int[2], b = new int[2]; palco.getLocationInWindow(a); t.folha.getLocationInWindow(b); float l = a[0] - b[0], c = a[1] - b[1]; t.folha.mostra(pg.mapa, new RectF(l, c, l + W, c + H), new float[]{ms, mx, my, q[0], q[1], q[0] + q[2], q[1] + q[3]}, anima); palco.invalidate(); rotulo();
   }
   private void rotulo() {
-    String de = " de " + o.n; bInteira.setVisibility(o.epub ? INVISIBLE : VISIBLE); boolean on = inteira || original;
-    if (texto) { onde.setText(o.parte() + " " + (pag + 1) + de); parte.setText("Tela " + (tela + 1) + " de " + telas); andou = (pag + (tela + 1f) / telas) / o.n; on = false; }
+    String de = " de " + o.n; bInteira.setVisibility(o.epub ? GONE : VISIBLE); bMarca.setVisibility(o.epub ? VISIBLE : GONE); // nos outros, marcar fica em Ajustes: aqui não cabe mais um botão
+    boolean tem = o.epub && marcada() != null; bMarca.setImageResource(tem ? R.drawable.i_marcado : R.drawable.i_marca); bMarca.setContentDescription(tem ? "Tirar o marcador desta tela" : "Marcar esta tela"); boolean on = inteira || original;
+    if (texto) { onde.setText(o.temNomes() ? o.lugar(pag) : o.parte() + " " + (pag + 1) + de); parte.setText("Tela " + (tela + 1) + " de " + telas); andou = (pag + (tela + 1f) / telas) / o.n; on = false; }
     else {
       int k = 0, n = 0; for (Passo s : passos) if (s.i == passos.get(passo).i) { if (s == passos.get(passo)) k = n; n++; }
       onde.setText(editando ? "Corrigindo quadros" : original ? "Página original" : inteira ? "Toque num quadro" : "Quadro " + (passos.get(passo).i + 1) + " de " + qs.size()); parte.setText((!editando && !on && n > 1 ? "Parte " + (k + 1) + ", página " : "Página ") + (pag + 1) + de); andou = (pag + (passo + 1f) / passos.size()) / o.n;
@@ -121,7 +122,7 @@ class Leitor extends LinearLayout {
       if (eu != vez) return; Livro.Telas n = null; boolean vazia = false; try { if (x.epub) { Livro.DeTexto d = new Livro.DeTexto(t, livro, x, i, m, c[1]); vazia = d.vazio(); n = vazia ? null : d; } else n = new Livro.DeImagem(t.motor.impressa(x.id, i), m, c[1]); } catch (Exception | OutOfMemoryError y) { android.util.Log.w("Zum", "livro " + i, y); }
       Livro.Telas r = n; boolean v = vazia; t.runOnUiThread(() -> {
         if (eu != vez) return; if (r == null) { if (v && pulos == 0 && (i == 0 || i == x.n - 1) && chegou) return; pula(i, lugar, pulos, v && pedida == i ? i + 1 : pedida, 8); return; }
-        boolean prim = !chegou; chegou = true; telas = r.n(); tela = lugar < 0 ? telas - 1 : Math.max(0, Math.min(telas - 1, (int) Math.floor(lugar * telas + .001))); pag = i; livro.poe(r, tela, m, c[0]); rotulo(); guarda(); if (prim) ensina();
+        boolean prim = !chegou; chegou = true; telas = r.n(); folhas = r; JSONObject a = alvo; alvo = null; tela = a != null ? r.em(a.optDouble("pos", 0)) : lugar < 0 ? telas - 1 : Math.max(0, Math.min(telas - 1, (int) Math.floor(lugar * telas + .001))); pag = i; livro.poe(r, tela, m, c[0]); rotulo(); guarda(); if (prim) ensina();
       });
       if (!x.epub && i + 1 < x.n && eu == vez) try { t.motor.impressa(x.id, i + 1); } catch (Exception | OutOfMemoryError y) { }
     });
@@ -132,6 +133,25 @@ class Leitor extends LinearLayout {
   void mudaPartes() { if (pg == null) return; int i = passos.get(passo).i; monta(); passo = prim(i); camera(false); }
   private int prim(int i) { for (int k = 0; k < passos.size(); k++) if (passos.get(k).i == i) return k; return 0; }
   void pulaPara(int i) { if (i != pag) { fim.setVisibility(GONE); vai(i, 0); } }
+
+  // ---- Marcadores ----
+  private int quadro() { return passos.isEmpty() ? 0 : passos.get(passo).i; }
+  /** O marcador da tela ou do quadro que está à vista, ou nulo. */
+  JSONObject marcada() {
+    if (!chegou) return null; for (JSONObject m : t.estado.marcas(o.id)) if (m.optInt("pag") == pag && (texto ? m.has("pos") && folhas != null && folhas.em(m.optDouble("pos")) == tela : m.has("q") && m.optInt("q") == quadro())) return m; return null;
+  }
+  void marca() {
+    if (!chegou || editando || (texto && folhas == null)) return; JSONObject m = marcada();
+    if (m != null) { for (; m != null; m = marcada()) t.estado.desmarca(o.id, m); avisa("Marcador tirado.", 2000); } // com a letra menor, dois podem cair na mesma tela
+    else {
+      m = new JSONObject(); Estado.poe(m, "pag", pag); if (texto) Estado.poe(m, "pos", folhas.pos(tela)); else Estado.poe(m, "q", quadro());
+      String s = o.epub ? Partes.limpa(folhas.le(tela).replace('\ufffc', ' ')) : texto ? "Tela " + (tela + 1) : "Quadro " + (quadro() + 1); if (s.length() > 90) { int f = s.lastIndexOf(' ', 90); s = s.substring(0, f > 40 ? f : 90) + "..."; } Estado.poe(m, "txt", s.isEmpty() ? "Imagem" : s); t.estado.marca(o.id, m); avisa("Marcado. A lista fica em Ajustes.", 2500);
+    }
+    rotulo();
+  }
+  void mudouMarca() { if (chegou) rotulo(); }
+  void vaiMarca(JSONObject m) { fim.setVisibility(GONE); fala.setVisibility(GONE); aviso.setVisibility(GONE); if (!original) inteira = false; int i = Math.max(0, Math.min(o.n - 1, m.optInt("pag"))); alvo = m; vai(i, 0, 0, i); }
+
   private void paginaInteira() {
     if (!chegou || editando || o.epub) return; if (original) { usaModo(true); vai(pag, e().optDouble("frac", 0)); return; } if (texto) { usaModo(false); original = inteira = true; pg = null; vai(pag, 0); return; } inteira = !inteira; aviso.setVisibility(GONE); fala.setVisibility(GONE); camera(true);
   }

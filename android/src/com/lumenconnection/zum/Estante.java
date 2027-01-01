@@ -50,7 +50,7 @@ class Estante extends FrameLayout {
     TextView a = p.texto(alvo.titulo, 16, 600, p.k.ink), b = p.texto(onde(), 14, 400, p.k.ink2); a.setSingleLine(); a.setEllipsize(android.text.TextUtils.TruncateAt.END); LinearLayout m = p.pilha(a, b); ((LinearLayout.LayoutParams) b.getLayoutParams()).topMargin = p.px(3); LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1); lp.leftMargin = lp.rightMargin = p.px(12); mini.addView(m, lp);
     ImageView v = new ImageView(t); v.setImageResource(R.drawable.i_ler); v.setImageTintList(ColorStateList.valueOf(p.k.sobre)); v.setScaleType(ImageView.ScaleType.CENTER); v.setBackground(Pecas.forma(p.k.acc, l / 2f)); mini.addView(v, new LinearLayout.LayoutParams(l, l)); mini.setContentDescription(acao() + ": " + alvo.titulo);
   }
-  private String onde() { return alvo.parte() + " " + (t.estado.terminou(alvo.id) ? 1 : t.estado.ve(alvo.id).optInt("pag") + 1) + " de " + alvo.n; }
+  private String onde() { if (alvo.temNomes()) return alvo.lugar(t.estado.terminou(alvo.id) ? 0 : Math.min(alvo.n - 1, t.estado.ve(alvo.id).optInt("pag"))); return alvo.parte() + " " + (t.estado.terminou(alvo.id) ? 1 : t.estado.ve(alvo.id).optInt("pag") + 1) + " de " + alvo.n; }
   private String acao() { return t.estado.terminou(alvo.id) ? "Ler de novo" : t.estado.comecou(alvo.id) ? "Continuar" : "Começar a ler"; }
 
   void recado(String s) { recado = s; linhas.notifyDataSetChanged(); }
