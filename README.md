@@ -8,14 +8,17 @@ Leitor de HQ, mangá e livro para Android, feito para ninguém precisar dar zoom
 
 ## O que ele faz
 
-- **Um quadro por vez.** A página é dividida em quadros e cada um ocupa a tela. Quadros largos aparecem em partes, com a letra maior.
+- **Um quadro por vez.** A página é dividida em quadros e cada um ocupa a tela. Página de desenhos soltos aparece inteira, e em Ajustes você escolhe como ler cada página ou a edição toda: automático, página inteira ou por quadros. Quadros largos aparecem em partes, com a letra maior.
 - **Balão ampliado.** Toque numa fala para ler em letra grande. Falas em inglês podem ser traduzidas para o português, sem internet. Espanhol, francês, italiano, alemão e japonês são pacotes que você baixa se quiser.
-- **Tutorial que se aprende fazendo.** Na primeira vez, um quadrinho de exemplo ensina os gestos, um por um. Depois ele fica em Ajustes.
+- **Tutorial que se aprende fazendo.** Na primeira vez, um quadrinho de exemplo ensina os gestos, um por um, e a escolher como ler uma página. Depois ele fica em Ajustes.
 - **Livro com letra grande.** PDF e EPUB viram texto corrido, no tamanho que você escolher. O EPUB é dividido pelo sumário dele: atos e capítulos aparecem com o nome que têm.
 - **Marcadores.** Marque a tela ou o quadro que está lendo e volte a ele depois.
 - **Acha seus arquivos sozinho.** CBZ, CBR, PDF e EPUB do celular aparecem na estante. O que você está lendo já está lá quando o app abre, sem esperar a busca. PDF que não parece HQ, mangá nem livro fica à parte, em "Outros PDFs".
 - **Busca na estante.** A lupa acha pelo título, autor, nome do arquivo ou pasta. Baixou algo agora? O botão de recarregar, ao lado de Ajustes, procura arquivos novos na hora.
 - **Séries.** Volumes da mesma coleção ficam empilhados, e o fim de um leva ao próximo.
+- **Diário.** O que você termina entra no diário sozinho, com data, nota e o que achou. Dá para ver por data ou por quadrinho, e registrar o que leu antes.
+- **Nota por edição.** De meia em meia estrela. A nota do quadrinho é a média das edições que você avaliou.
+- **Ranking e listas.** O ranking se monta pelas suas notas, por quadrinho ou por edição. As listas têm o nome, os quadrinhos e a ordem que você quiser.
 - **Leitura sem interrupção.** Ao abrir uma HQ, os avisos ficam quietos. Dá para deixar passar só o essencial ou calar tudo, inclusive ligações. Ao fechar, tudo volta ao normal.
 - **Doze temas em vidro.** O padrão usa as cores do que você está lendo.
 - **Ícone do seu jeito.** São oito, em Ajustes. O novo aparece na tela inicial quando você sai do app.
@@ -25,7 +28,7 @@ Leitor de HQ, mangá e livro para Android, feito para ninguém precisar dar zoom
 
 ## Privacidade
 
-Nenhum arquivo sai do celular. Não há conta nem rastreamento.
+Nenhum arquivo sai do celular. Não há conta nem rastreamento. Diário, notas e listas ficam só no aparelho: desinstalar o app apaga tudo.
 
 - **Busca de capas:** só depois que você liga. Vai apenas o nome do arquivo, para Open Library, AniList e Wikipédia.
 - **Versão nova:** uma vez por dia o app pergunta ao GitHub se saiu outra, sem enviar nada seu. Só baixa quando você toca em Atualizar, e dá para desligar em Ajustes.
@@ -64,7 +67,7 @@ Sai `Zum.apk` na raiz. Só a primeira vez precisa de internet, para baixar a bib
 | Pasta | O que tem |
 |---|---|
 | `android/motor/` | Motor em Rust: acha quadros, balões e texto em cada página e lê os capítulos de EPUB |
-| `android/src/` | O app Android: estante, leitura, ajustes, arquivos, avisos e busca de capas |
+| `android/src/` | O app Android: estante, diário, ranking, listas, leitura, ajustes, arquivos, avisos e busca de capas |
 | `leitor/` | A página invisível que traduz balões e a que traz os dados das versões até a 0.8 |
 | `android/traducao/` | Modelos de leitura de texto e de tradução que rodam no celular |
 | `android/unrar/`, `android/nativo/` | Leitura de CBR |

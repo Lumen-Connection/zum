@@ -30,7 +30,7 @@ class Estado {
   String s(String k, String padrao) { return d.isNull(k) ? padrao : d.optString(k, padrao); }
   void poe(String k, Object v) { poe(d, k, v); salva(); }
   static void poe(JSONObject o, String k, Object v) { try { o.put(k, v); } catch (JSONException e) { throw new IllegalArgumentException(e); } }
-  private JSONObject gaveta(String k) { JSONObject o = d.optJSONObject(k); if (o == null) poe(d, k, o = new JSONObject()); return o; }
+  JSONObject gaveta(String k) { JSONObject o = d.optJSONObject(k); if (o == null) poe(d, k, o = new JSONObject()); return o; }
 
   private String ensaio; private JSONObject rascunho;
   /** Enquanto o tutorial usa esta obra, o progresso dela é um rascunho que não vai para o arquivo. Nulo desfaz. */
@@ -41,6 +41,16 @@ class Estado {
   /** Progresso da obra, ou vazio, sem criar nada. */
   JSONObject ve(String id) { if (id.equals(ensaio)) return rascunho; JSONObject o = gaveta("livros").optJSONObject(id); return o == null ? new JSONObject() : o; }
   void esquece(String id) { gaveta("livros").remove(id); gaveta("dados").remove(id); salva(); }
+  /** Como a página é lida: `como` vale para a edição, `comoPag` só para algumas páginas. */
+  static final int AUTO = 0, INTEIRA = 1, QUADROS = 2;
+  /** A escolha feita só para esta página, ou -1. */
+  int comoSo(String id, int pag) { JSONObject g = ve(id).optJSONObject("comoPag"); return g == null ? -1 : g.optInt(String.valueOf(pag), -1); }
+  int como(String id, int pag) { int c = comoSo(id, pag); return c >= 0 ? c : ve(id).optInt("como"); }
+  /** `c` igual ao da edição, ou -1, tira a exceção da página. */
+  void comoPagina(String id, int pag, int c) {
+    JSONObject e = livro(id), g = e.optJSONObject("comoPag"); if (g == null) poe(e, "comoPag", g = new JSONObject()); if (c < 0 || c == e.optInt("como")) g.remove(String.valueOf(pag)); else poe(g, String.valueOf(pag), c); salva();
+  }
+  void comoEdicao(String id, int c) { JSONObject e = livro(id); poe(e, "como", c); e.remove("comoPag"); salva(); }
   boolean terminou(String id) { return ve(id).optInt("fim") == 1; }
   boolean comecou(String id) { JSONObject e = ve(id); return e.optInt("pag") > 0 || e.optInt("passo") > 0 || e.optDouble("frac", 0) > 0; }
   int pct(Obra o) { return terminou(o.id) ? 100 : Math.round(ve(o.id).optInt("pag") * 100f / o.n); }

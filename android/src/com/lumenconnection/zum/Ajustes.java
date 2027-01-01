@@ -17,12 +17,14 @@ class Ajustes {
   private final Map<String, String> andamento = new HashMap<>(), erros = new HashMap<>();
   Ajustes(Tela t) { this.t = t; }
 
-  private static void rotulo(Painel q, String s) { q.corpo.addView(q.p.texto(s, 14, 600, q.p.k.ink2), q.p.larg(20, 8)); }
+  /** Como ler a página: a mesma escolha na leitura e no tutorial. */
+  static void como(Painel q, int valor, java.util.function.IntConsumer muda) { rotulo(q, "Ler esta página como"); q.corpo.addView(q.p.chave(valor, muda, new Object[]{"Automático", Estado.AUTO}, new Object[]{"Página inteira", Estado.INTEIRA}, new Object[]{"Por quadros", Estado.QUADROS})); }
+  static void rotulo(Painel q, String s) { q.corpo.addView(q.p.texto(s, 14, 600, q.p.k.ink2), q.p.larg(20, 8)); }
   private static void nota(Painel q, String s) { q.corpo.addView(q.p.texto(s, 14, 400, q.p.k.ink2), q.p.larg(8, 0)); }
-  private static void pronto(Painel q, String s) { Button b = q.p.botao(s, true); b.setOnClickListener(v -> q.fecha()); q.corpo.addView(b, q.p.larg(20, 0)); }
-  private static void vai(Painel q, String s, Runnable r) { Button b = q.p.botao(s, false); b.setOnClickListener(v -> r.run()); q.corpo.addView(b, q.p.larg(8, 0)); }
+  static void pronto(Painel q, String s) { Button b = q.p.botao(s, true); b.setOnClickListener(v -> q.fecha()); q.corpo.addView(b, q.p.larg(20, 0)); }
+  static void vai(Painel q, String s, Runnable r) { Button b = q.p.botao(s, false); b.setOnClickListener(v -> r.run()); q.corpo.addView(b, q.p.larg(8, 0)); }
   /** Opção de uma lista em que só uma vale: nome, explicação e a marca do lado. */
-  private static View opcao(Painel q, String nome, String sub, boolean on, Runnable r) {
+  static View opcao(Painel q, String nome, String sub, boolean on, Runnable r) {
     Pecas p = q.p; int cor = on ? p.k.sobre : p.k.ink; LinearLayout l = p.pilha(p.texto(nome, 16, 600, cor)); if (sub != null) { TextView s = p.texto(sub, 14, 400, cor); l.addView(s, p.larg(4, 0)); } l.setGravity(Gravity.CENTER_VERTICAL); l.setMinimumHeight(p.px(52)); l.setPadding(p.px(18), p.px(12), p.px(18), p.px(12)); l.setBackground(p.toca(Pecas.forma(on ? p.k.acc : p.k.toque, p.px(20)), p.px(20))); l.setSelected(on); l.setOnClickListener(v -> r.run()); l.setContentDescription(nome + (sub == null ? "" : ". " + sub)); return l;
   }
 
@@ -72,6 +74,9 @@ class Ajustes {
         Consumer<Integer> muda = d -> { int v = Math.max(16, Math.min(44, e.n("letra", 24) + d)); e.poe("letra", v); nome.setText("Tamanho da letra: " + v); Pecas.liga(a, v > 16); Pecas.liga(b, v < 44); if (d != 0) r.refazTexto(); }; muda.accept(0); a.setOnClickListener(v -> muda.accept(-2)); b.setOnClickListener(v -> muda.accept(2)); q.corpo.addView(p.dupla(a, b));
         rotulo(q, "Papel"); q.corpo.addView(p.chave(e.n("papel", 0), v -> { e.poe("papel", v); r.refazTexto(); }, new Object[]{"Claro", 0}, new Object[]{"Sépia", 1}, new Object[]{"Escuro", 2}));
       } else {
+        int como = e.como(o.id, r.pag), geral = e.ve(o.id).optInt("como"); como(q, como, v -> { r.mudaComo(v, false); q.refaz(); });
+        if (como != geral) { Button ed = p.botao("Usar na edição toda", false); ed.setOnClickListener(v -> { r.mudaComo(como, true); q.refaz(); }); q.corpo.addView(ed, p.larg(8, 0)); }
+        else if (geral != Estado.AUTO) q.corpo.addView(p.texto("Vale para a edição toda.", 14, 400, p.k.ink2), p.larg(8, 0));
         rotulo(q, "Sentido da leitura"); q.corpo.addView(p.chave(r.sentido() ? 1 : 0, v -> r.mudaSentido(v == 1), new Object[]{"HQ, da esquerda", 0}, new Object[]{"Mangá, da direita", 1}));
         rotulo(q, "Quadros largos"); q.corpo.addView(p.chave(e.n("partes", 1), v -> { e.poe("partes", v); r.mudaPartes(); }, new Object[]{"Em partes, letra maior", 1}, new Object[]{"Inteiros", 0}));
         rotulo(q, "Idioma dos balões"); vai(q, nomeLingua(e.lingua(o.id)), () -> qualLingua(q::refaz)); ((LinearLayout.LayoutParams) q.corpo.getChildAt(q.corpo.getChildCount() - 1).getLayoutParams()).topMargin = 0;
@@ -149,7 +154,7 @@ class Ajustes {
     t.painel(q -> {
       Series.Serie s = null; for (Series.Serie x : Series.todas(t.obras, t.estado)) if (x.chave.equals(chave)) s = x; if (s == null) { q.post(q::fecha); return; } // sobrou uma edição só: volta a ser um cartão comum
       Pecas p = q.p; int l = s.lidas(t.estado); q.corpo.addView(p.titulo(s.nome)); q.corpo.addView(p.texto(s.ls.size() + " edições neste celular" + (l == 0 ? "." : l == 1 ? ", 1 lida." : ", " + l + " lidas."), 16, 400, p.k.ink), p.larg(8, 16)); Obra v = Series.daVez(s, t.estado);
-      Button b = p.botao((t.estado.terminou(v.id) ? "Ler de novo" : t.estado.comecou(v.id) ? "Continuar" : "Ler") + ": " + v.titulo, true); b.setOnClickListener(x -> t.abre(v)); q.corpo.addView(b); int n = Math.max(2, Math.min(t.largura(), p.px(520)) / p.px(150));
+      Button b = p.botao((t.estado.terminou(v.id) ? "Ler de novo" : t.estado.comecou(v.id) ? "Continuar" : "Ler") + ": " + v.titulo, true); b.setOnClickListener(x -> t.abre(v)); q.corpo.addView(b); double media = t.diario.media(s.chave); vai(q, media > 0 ? "Diário e notas, média " + Diario.escreve(media) : "Diário e notas", () -> t.fichas.quadrinho(chave)); int n = Math.max(2, Math.min(t.largura(), p.px(520)) / p.px(150));
       for (int i = 0; i < s.ls.size(); i += n) { LinearLayout f = Estante.fileira(t, p, n); Estante.enche(f, s.ls.subList(i, Math.min(s.ls.size(), i + n)).toArray()); q.corpo.addView(f, p.larg(20, 0)); } vai(q, "Pronto", q::fecha); ((LinearLayout.LayoutParams) q.corpo.getChildAt(q.corpo.getChildCount() - 1).getLayoutParams()).topMargin = p.px(20);
     });
   }
@@ -157,13 +162,13 @@ class Ajustes {
     String[] msg = {null}; boolean[] busca = {false}, sai = {false}; List<Capas.Achada> cs = new ArrayList<>(); Map<Capas.Achada, Bitmap> minis = new HashMap<>();
     Painel a = t.painel(q -> {
       Pecas p = q.p; JSONObject d = t.estado.dados(o.id); String au = d == null ? "" : d.optString("autor"); boolean on = t.estado.n("net", 0) == 1; LinearLayout c = new LinearLayout(t); c.setGravity(Gravity.CENTER_VERTICAL); Miniaturas.Quadro k = new Miniaturas.Quadro(t, p.px(12), 2 / 3f, p.k.toque); t.minis.poe(k, o); c.addView(k, p.px(96), -2); LinearLayout x = p.pilha(p.titulo(o.titulo)); x.addView(p.texto((au.isEmpty() ? "" : au + ". ") + o.resumo(), 14, 400, p.k.ink2), p.larg(6, 0)); LinearLayout.LayoutParams xl = new LinearLayout.LayoutParams(0, -2, 1); xl.leftMargin = p.px(16); c.addView(x, xl); q.corpo.addView(c, p.larg(0, 8));
-      if (msg[0] != null) q.corpo.addView(p.texto(msg[0], 16, 400, p.k.ink), p.larg(8, 8)); LinearLayout linha = null; int i = 0;
+      t.fichas.avalia(q, o); if (!t.diario.leituras(o.id).isEmpty()) vai(q, "Ver no diário", () -> t.fichas.edicao(o)); rotulo(q, "Capa e arquivo"); if (msg[0] != null) q.corpo.addView(p.texto(msg[0], 16, 400, p.k.ink), p.larg(8, 8)); LinearLayout linha = null; int i = 0;
       for (Capas.Achada z : cs) {
         Bitmap m = minis.get(z); if (m == null) continue; if (i % 3 == 0) { linha = new LinearLayout(t); q.corpo.addView(linha, p.larg(12, 0)); } boolean sel = d != null && z.img.equals(d.optString("img")); Miniaturas.Quadro im = new Miniaturas.Quadro(t, p.px(10), 2 / 3f, p.k.toque); im.poe(m); TextView n = p.texto(z.titulo, 14, sel ? 600 : 400, p.k.ink); Pecas.corta(n, 2); LinearLayout b = p.pilha(im); b.addView(n, p.larg(6, 0)); GradientDrawable g = Pecas.forma(0, p.px(14)); g.setStroke(p.px(2), sel ? p.k.acc : 0); b.setBackground(p.toca(g, p.px(14))); b.setPadding(p.px(4), p.px(4), p.px(4), p.px(6)); b.setContentDescription("Usar a capa de " + z.titulo); LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(0, -2, 1); if (i % 3 > 0) l.leftMargin = p.px(8); linha.addView(b, l); i++;
         b.setOnClickListener(v -> new Thread(() -> { String er = null; try { t.capas.poe(o, z, true); } catch (Exception | OutOfMemoryError y) { er = "Essa imagem não serve de capa. Escolha outra."; } String r = er; t.runOnUiThread(() -> { msg[0] = r; q.refaz(); }); }).start());
       }
       if (linha != null) while (i++ % 3 != 0) linha.addView(new View(t), new LinearLayout.LayoutParams(0, 1, 1));
-      Button b = p.botao(busca[0] ? "Procurando..." : on ? "Procurar outra capa" : "Ligar a internet e procurar capa", false); Pecas.liga(b, !busca[0]); q.corpo.addView(b, p.larg(12, 0));
+      Button b = p.botao(busca[0] ? "Procurando..." : on ? "Procurar outra capa" : "Ligar a internet e procurar capa", false); Pecas.liga(b, !busca[0]); q.corpo.addView(b, p.larg(linha == null ? 0 : 12, 0));
       b.setOnClickListener(v -> {
         if (t.estado.n("net", 0) != 1) t.capas.liga(true); busca[0] = true; msg[0] = null; cs.clear(); minis.clear(); q.refaz();
         new Thread(() -> {

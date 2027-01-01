@@ -289,12 +289,19 @@ class Acervo {
   }
   void tiraCapa(String id) { try { escolhida(id).delete(); } catch (IOException e) { } }
 
+  /** Capa do que está no diário, guardada para quando o arquivo sair do celular. */
+  private File lembrada(String id) { return new File(new File(ctx.getFilesDir(), "lidas"), id + ".jpg"); }
+  void lembraCapa(String id) {
+    if (!id.matches("c[0-9a-f]{16}") || !itens.containsKey(id)) return; File f = lembrada(id); f.getParentFile().mkdirs(); AtomicFile a = new AtomicFile(f); FileOutputStream o = null;
+    try { byte[] b = tudo(capa(id)); o = a.startWrite(); o.write(b); a.finishWrite(o); } catch (IOException | RuntimeException | OutOfMemoryError e) { if (o != null) a.failWrite(o); } // sem capa, aparece o título escrito
+  }
+
   InputStream capa(String id) throws IOException {
     InputStream ex = exemplo(id, 0); if (ex != null) return ex;
     if (id.matches("c[0-9a-f]{16}") && itens.containsKey(id) && escolhida(id).exists()) return new FileInputStream(escolhida(id));
     File pasta = new File(ctx.getCacheDir(), "capas"), f = new File(pasta, id + ".jpg");
     Item it = itens.get(id);
-    if (it == null) throw new FileNotFoundException(id);
+    if (it == null) { if (!id.matches("c[0-9a-f]{16}")) throw new FileNotFoundException(id); return new FileInputStream(lembrada(id)); }
     if (!f.exists()) {
       byte[] b;
       synchronized (Acervo.class) { // uma capa por vez, para não lotar a memória

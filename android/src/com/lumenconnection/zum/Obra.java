@@ -6,6 +6,8 @@ import java.util.List;
 class Obra {
   String id, titulo, arq, pasta = "", tipo;
   boolean pdf, rar, epub, meu, exemplo, rtl;
+  /** Está no diário, mas o arquivo não está mais no celular. */
+  boolean sumiu;
   int n;
   Epub livro;
   Series.Edicao ed;

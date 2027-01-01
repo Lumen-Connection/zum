@@ -12,7 +12,7 @@ pub mod texto;
 
 pub use balao::{balao, Balao};
 pub use ordem::ordena;
-pub use quadros::quadros;
+pub use quadros::{divide, quadros};
 
 /// Página em RGBA, com `passo` bytes por linha.
 #[derive(Clone, Copy)]
@@ -113,6 +113,35 @@ mod testes {
         for (c, q) in r.iter().zip(qs) {
             assert_eq!(*c, Caixa { x: q.0 as f32 + 1., y: q.1 as f32 + 1., w: q.2 as f32 - 2., h: q.3 as f32 - 2. });
         }
+    }
+
+    /// Ampulheta: a cintura fina parece balão ligando dois quadros, mas nenhum lado dela é reto.
+    fn ampulheta(p: &mut [u8], w: usize, (cx, y0, a): (usize, usize, usize)) {
+        for y in 0..a {
+            let l = y.abs_diff(a / 2) * 7 / 10 + 8;
+            pinta(p, w, (cx - l, y0 + y, l * 2, 1), 60);
+        }
+    }
+    #[test]
+    fn desenho_solto_nao_e_rasgado() {
+        let (w, h) = (1000, 1500);
+        let mut p = folha(w, h);
+        ampulheta(&mut p, w, (500, 50, 1000));
+        assert_eq!(quadros(Pagina { px: &p, w, h, passo: w * 4 }).len(), 1);
+        // com outro desenho solto embaixo, lê a página inteira; quem pede quadro a quadro recebe os dois
+        ampulheta(&mut p, w, (500, 1150, 300));
+        let g = Pagina { px: &p, w, h, passo: w * 4 };
+        assert_eq!(quadros(g), [Caixa { x: 0., y: 0., w: 1000., h: 1500. }]);
+        assert_eq!(divide(g).len(), 2);
+    }
+    #[test]
+    fn balao_entre_quadros_ainda_separa() {
+        let (w, h) = (1000, 1500);
+        let mut p = folha(w, h);
+        pinta(&mut p, w, (50, 50, 900, 650), 60);
+        pinta(&mut p, w, (50, 740, 900, 700), 60);
+        pinta(&mut p, w, (400, 600, 200, 300), 120);
+        assert_eq!(quadros(Pagina { px: &p, w, h, passo: w * 4 }).len(), 2);
     }
 
     #[test]

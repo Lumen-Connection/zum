@@ -27,8 +27,26 @@ impl Ilha {
     }
 }
 
-/// Pinta a partir da borda tudo que tem a cor do papel; o que sobra são os quadros.
+/// Quanto das caixas precisa ser desenho, e não papel, para o corte valer. Quadro de verdade enche a caixa dele.
+const PEDACO: f32 = 0.8;
+const PAGINA: f32 = 0.7;
+
+fn cheio(bs: &[Ilha], calha: &[bool], w: usize) -> f32 {
+    let tinta = |b: &Ilha| (b.y..b.y + b.h).map(|y| calha[y * w + b.x..][..b.w].iter().filter(|c| !**c).count()).sum::<usize>();
+    bs.iter().map(tinta).sum::<usize>() as f32 / bs.iter().map(Ilha::area).sum::<f32>()
+}
+
+/// Os quadros da página, ou a página inteira quando ela é de desenhos soltos.
 pub fn quadros(p: Pagina) -> Vec<Caixa> {
+    acha(p, false)
+}
+/// O mesmo, para quem pediu quadro a quadro: desenhos soltos também viram quadros.
+pub fn divide(p: Pagina) -> Vec<Caixa> {
+    acha(p, true)
+}
+
+/// Pinta a partir da borda tudo que tem a cor do papel; o que sobra são os quadros.
+fn acha(p: Pagina, divide: bool) -> Vec<Caixa> {
     let k = (720. / p.w.max(p.h) as f32).min(1.);
     let m = p.reduz(k);
     let (w, h, n) = (m.w, m.h, m.w * m.h);
@@ -83,8 +101,17 @@ pub fn quadros(p: Pagina) -> Vec<Caixa> {
 
     let nf = n as f32;
     let mut bs = Vec::new();
+    let claro = papel.iter().all(|&c| c > 160); // em papel escuro, sombra do desenho passa por papel: ali não dá para desconfiar
+    let mut rasgou = false;
     for b in ilhas.iter().filter(|b| b.area() > nf * 0.018 && b.w as f32 > w as f32 * 0.07 && b.h as f32 > h as f32 * 0.04) {
-        corta(*b, 0, &calha, w, h, &mut bs);
+        let de = bs.len();
+        let reto = corta(*b, 0, &calha, w, h, &mut bs);
+        // Pedaços cheios de papel, sem nenhuma borda reta no corte, não são quadros grudados: é um desenho solto, e ele fica inteiro.
+        if claro && bs.len() > de + 1 && !reto && cheio(&bs[de..], &calha, w) < PEDACO {
+            bs.truncate(de);
+            bs.push(*b);
+            rasgou = true;
+        }
     }
     // Junta caixas que praticamente se contêm.
     let mut i = 0;
@@ -110,7 +137,8 @@ pub fn quadros(p: Pagina) -> Vec<Caixa> {
             bs[i] = bs[i].une(s);
         }
     }
-    if bs.is_empty() || bs.iter().map(Ilha::area).sum::<f32>() < nf * 0.25 {
+    let solta = !divide && rasgou && bs.len() > 1 && cheio(&bs, &calha, w) < PAGINA;
+    if solta || bs.is_empty() || bs.iter().map(Ilha::area).sum::<f32>() < nf * 0.25 {
         return vec![Caixa { x: 0., y: 0., w: p.w as f32, h: p.h as f32 }];
     }
     bs.iter().map(|b| apara(p, Caixa { x: b.x as f32 / k, y: b.y as f32 / k, w: b.w as f32 / k, h: b.h as f32 / k }, papel, k)).collect()
@@ -140,18 +168,16 @@ fn apara(p: Pagina, c: Caixa, papel: [u8; 3], k: f32) -> Caixa {
     Caixa { x: x0 as f32 + 1., y: y0 as f32 + 1., w: (x1 - x0) as f32 - 2., h: (y1 - y0) as f32 - 2. }
 }
 
-/// Um balão que atravessa a calha gruda dois quadros: corta onde a ligação é fina.
-fn corta(b: Ilha, prof: u8, calha: &[bool], w: usize, h: usize, sai: &mut Vec<Ilha>) {
+/// Um balão que atravessa a calha gruda dois quadros: corta onde a ligação é fina. Diz se algum corte passou rente a uma borda reta.
+fn corta(b: Ilha, prof: u8, calha: &[bool], w: usize, h: usize, sai: &mut Vec<Ilha>) -> bool {
     if prof <= 5 {
         for deitado in [false, true] {
             let (len, larg) = if deitado { (b.w, b.h) } else { (b.h, b.w) };
             let min = 0.12 * if deitado { w } else { h } as f32;
             let mut ini = None;
             for p in 0..=len {
-                let vazio = p < len && {
-                    let cheio = (0..larg).filter(|&q| !calha[if deitado { (b.y + q) * w + b.x + p } else { (b.y + p) * w + b.x + q }]).count();
-                    (cheio as f32) < larg as f32 * 0.4
-                };
+                let tinta = |p: usize| (0..larg).filter(|&q| !calha[if deitado { (b.y + q) * w + b.x + p } else { (b.y + p) * w + b.x + q }]).count() as f32 / larg as f32;
+                let vazio = p < len && tinta(p) < 0.4;
                 match ini {
                     None if vazio => ini = Some(p),
                     Some(i) if !vazio => {
@@ -161,8 +187,9 @@ fn corta(b: Ilha, prof: u8, calha: &[bool], w: usize, h: usize, sai: &mut Vec<Il
                             } else {
                                 (Ilha { h: i, ..b }, Ilha { y: b.y + p, h: len - p, ..b })
                             };
-                            corta(a, prof + 1, calha, w, h, sai);
-                            return corta(z, prof + 1, calha, w, h, sai);
+                            let reto = (i.saturating_sub(4)..i).chain(p..(p + 4).min(len)).any(|p| tinta(p) > 0.85);
+                            let (a, z) = (corta(a, prof + 1, calha, w, h, sai), corta(z, prof + 1, calha, w, h, sai));
+                            return reto || a || z;
                         }
                         ini = None;
                     }
@@ -172,4 +199,5 @@ fn corta(b: Ilha, prof: u8, calha: &[bool], w: usize, h: usize, sai: &mut Vec<Il
         }
     }
     sai.push(b);
+    false
 }

@@ -32,14 +32,14 @@ import org.json.JSONObject;
 
 /** A única tela do app. De baixo para cima: a página do quadrinho, os botões da leitura, a estante e os painéis. */
 public class Tela extends Activity {
-  Estado estado; Acervo acervo; Motor motor; Silencio silencio; Miniaturas minis; Capas capas; Traducao traducao; Pacotes pacotes; Ajustes ajustes; Filtro filtro; Versao versao;
+  Estado estado; Acervo acervo; Motor motor; Silencio silencio; Miniaturas minis; Capas capas; Traducao traducao; Pacotes pacotes; Ajustes ajustes; Filtro filtro; Versao versao; Diario diario; Fichas fichas;
   Temas.Cores cores; FrameLayout raiz; Folha folha; Leitor leitor; Estante estante; private FrameLayout sobre;
   List<Obra> obras = Acervo.exemplos(); private final List<Painel> paineis = new ArrayList<>(); private boolean naTela, jaVolta; private String colorindo = ""; private int larg;
   // Uma fila para abrir páginas e outra para o que não pode esperar por elas.
   private final ExecutorService fila = Executors.newSingleThreadExecutor(), rapida = Executors.newSingleThreadExecutor();
 
   @Override protected void onCreate(Bundle b) {
-    super.onCreate(b); estado = new Estado(this); acervo = new Acervo(this); motor = new Motor(acervo); minis = new Miniaturas(this, acervo, estado); capas = new Capas(this); traducao = new Traducao(this); pacotes = new Pacotes(new File(getFilesDir(), "pacotes")); ajustes = new Ajustes(this); filtro = new Filtro(this); versao = new Versao(this);
+    super.onCreate(b); estado = new Estado(this); acervo = new Acervo(this); motor = new Motor(acervo); minis = new Miniaturas(this, acervo, estado); capas = new Capas(this); traducao = new Traducao(this); pacotes = new Pacotes(new File(getFilesDir(), "pacotes")); ajustes = new Ajustes(this); filtro = new Filtro(this); versao = new Versao(this); diario = new Diario(this); fichas = new Fichas(this);
     silencio = new Silencio(this); silencio.desliga(); Thread.UncaughtExceptionHandler antes = Thread.getDefaultUncaughtExceptionHandler(); Thread.setDefaultUncaughtExceptionHandler((th, e) -> { try { silencio.desliga(); } catch (Throwable x) { } antes.uncaughtException(th, e); });
     cores = Temas.usa(estado); raiz = new FrameLayout(this); setContentView(raiz); raiz.addView(folha = new Folha(this)); raiz.addView(leitor = new Leitor(this)); raiz.addView(estante = new Estante(this)); raiz.addView(sobre = new FrameLayout(this)); pinta();
     Obra atual = acervo.atual(estado.s("ultimo", "")); if (atual != null) lembrou(Collections.singletonList(atual)); estante.refaz();
@@ -60,10 +60,11 @@ public class Tela extends Activity {
   boolean lendo() { return leitor != null && leitor.aberto(); }
   Vidro.Atras atras() { return estante.atras; }
   boolean sentido(Obra o) { return estado.ve(o.id).optBoolean("rtl", o.rtl); }
-  /** Os quadros da página na ordem de leitura, ou os que a pessoa corrigiu. */
+  /** Os quadros da página na ordem de leitura, ou os que a pessoa corrigiu. Pedir a página inteira só nesta página vale mais que a correção. */
   float[] quadros(Obra o, int pag, Motor.Pagina g) {
+    int c = estado.como(o.id, pag); float w = g.mapa.getWidth(), h = g.mapa.getHeight(); float[] toda = {0, 0, w, h}; if (estado.comoSo(o.id, pag) == Estado.INTEIRA) return toda;
     JSONObject d = estado.ve(o.id).optJSONObject("edit"); JSONArray a = d == null ? null : d.optJSONArray(String.valueOf(pag)); if (a != null && a.length() > 0) return Estado.numeros(a);
-    return Motor.ordem(g.quadros, sentido(o), g.mapa.getWidth(), g.mapa.getHeight());
+    return c == Estado.INTEIRA ? toda : Motor.ordem(c == Estado.QUADROS ? g.divididos : g.quadros, sentido(o), w, h);
   }
 
   // ---- Painéis ----
@@ -109,7 +110,7 @@ public class Tela extends Activity {
   void busca() { busca(null); }
   void busca(Runnable fim) {
     acervo.busca(temAcesso(), r -> runOnUiThread(() -> {
-      if (isDestroyed()) return; if (!r.erro) { List<Obra> n = new ArrayList<>(r.obras); estado.paraPartes(n); n.addAll(Acervo.exemplos()); obras = n; filtro.ronda(); } estante.achou(r); if (fim != null) fim.run(); capas.ronda();
+      if (isDestroyed()) return; if (!r.erro) { List<Obra> n = new ArrayList<>(r.obras); estado.paraPartes(n); n.addAll(Acervo.exemplos()); obras = n; filtro.ronda(); diario.atualiza(); } estante.achou(r); if (fim != null) fim.run(); capas.ronda();
     }));
   }
   void pedeAcesso() {
@@ -164,5 +165,5 @@ public class Tela extends Activity {
     int k = e.getKeyCode(); boolean setas = leitor.palco.isFocused(), vai = k == KeyEvent.KEYCODE_VOLUME_DOWN || k == KeyEvent.KEYCODE_PAGE_DOWN || setas && (k == KeyEvent.KEYCODE_DPAD_RIGHT || k == KeyEvent.KEYCODE_SPACE), volta = k == KeyEvent.KEYCODE_VOLUME_UP || k == KeyEvent.KEYCODE_PAGE_UP || setas && k == KeyEvent.KEYCODE_DPAD_LEFT;
     if (lendo() && paineis.isEmpty() && (vai || volta)) { if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) leitor.pede(vai ? 1 : -1); return true; } return super.dispatchKeyEvent(e);
   }
-  @Override public void onBackPressed() { if (!paineis.isEmpty()) paineis.get(paineis.size() - 1).fecha(); else if (lendo()) leitor.volta(); else moveTaskToBack(true); }
+  @Override public void onBackPressed() { if (!paineis.isEmpty()) paineis.get(paineis.size() - 1).fecha(); else if (lendo()) leitor.volta(); else if (!estante.volta()) moveTaskToBack(true); }
 }

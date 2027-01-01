@@ -8,6 +8,7 @@ import java.util.Map;
 class Motor {
   static { System.loadLibrary("motor"); }
   private static native float[] quadros(Bitmap b);
+  private static native float[] divide(Bitmap b);
   private static native byte[] balao(Bitmap b, float x, float y);
 
   /** Os mesmos quadros (x, y, largura, altura), na ordem de leitura. */
@@ -33,7 +34,11 @@ class Motor {
   /** Para o filtro: a página parece de livro? Quantos quadros tem? */
   static boolean deTexto(Bitmap b) { return texto(b)[0] == 1; }
   static int quantos(Bitmap b) { return quadros(b).length / 4; }
-  static class Pagina { final Bitmap mapa; final float[] quadros; Pagina(Bitmap b) { mapa = b; quadros = Motor.quadros(b); } }
+  /** `quadros` é o que o motor propõe; `divididos`, para quem pediu quadro a quadro. Só diferem quando ele propôs a página inteira. */
+  static class Pagina { final Bitmap mapa; final float[] quadros, divididos; Pagina(Bitmap b) { mapa = b; quadros = Motor.quadros(b); divididos = quadros.length > 4 ? quadros : Motor.divide(b); }
+    /** O motor achou desenhos soltos e preferiu a página inteira. */
+    boolean solta() { return !java.util.Arrays.equals(quadros, divididos); }
+  }
 
   private final Acervo acervo;
   // A da tela, a próxima e a anterior.

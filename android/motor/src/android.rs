@@ -43,6 +43,14 @@ pub unsafe extern "system" fn Java_com_lumenconnection_zum_Motor_quadros(env: *m
     devolve(env, &soltos(&qs))
 }
 
+/// # Safety
+/// Chamada só pela JVM.
+#[no_mangle]
+pub unsafe extern "system" fn Java_com_lumenconnection_zum_Motor_divide(env: *mut JNIEnv, _: jclass, b: jobject) -> jfloatArray {
+    let Some(qs) = com_pixels(env, b, crate::divide) else { return null_mut() };
+    devolve(env, &soltos(&qs))
+}
+
 fn soltos(qs: &[Caixa]) -> Vec<f32> {
     qs.iter().flat_map(|q| [q.x, q.y, q.w, q.h]).collect()
 }
