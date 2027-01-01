@@ -18,6 +18,20 @@ window.Capas = (() => {
     if (p.n && a.n && p.n !== a.n) k *= .5; else if (!p.n !== !a.n && Math.max(p.n, a.n) > 1) k *= .8;
     return k;
   }
+  // Série e edição pelo nome: "Sandman 03 - Terra dos Sonhos" é { nome: 'Sandman', n: [3] } e "Naruto v02 c010" é { nome: 'Naruto', n: [2, 10] }.
+  const MARCA = /(?:#|(?<![\p{L}\p{N}])(?:v(?:ol(?:ume)?)?|n[ºo°]|c(?:h|ap(?:[íi]tulo)?)?|ed(?:i[çc][ãa]o)?|issue|tomo|livro|parte)[.\s]*)\s*(\d{1,4}(?:[.,]\d)?)(?![\p{L}\p{N}])/giu;
+  // Sem marca, o número vale no fim, antes de um subtítulo, em "1 de 6" ou com zero na frente. Ano não é edição.
+  const SOLTO = /^(.*?[^\d.,])??(?!(?:19|20)\d\d(?!\d))(?<!\d)(\d{1,4}(?:[.,]\d)?)(?=$|\s*[-–:]\s|\s+(?:de|of)\s+\d)|^(.*?[^\d.,])??(?<!\d)(0\d{1,3})(?=\s)/iu;
+  function serie(titulo, pasta = '') {
+    const t = limpa(titulo), ms = [...t.matchAll(MARCA)]; let nome, n;
+    if (ms.length) { nome = t.slice(0, ms[0].index); n = ms.map(m => m[1]); }
+    else { const m = t.match(SOLTO); if (!m) return null; nome = m[1] ?? m[3] ?? ''; n = [m[2] ?? m[4]]; }
+    nome = nome.replace(/[\s,:–-]+$/, '').trim();
+    // arquivo que só tem o número ("01.cbz") pega o nome da pasta dele
+    if (!nome && !/^(downloads?|documents?|documentos|books|livros|comics|quadrinhos|hqs?|mang[áa]s?|\d*)$/i.test(pasta)) nome = limpa(pasta);
+    const chave = sem(nome).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+    return chave ? { nome, chave, n: n.map(x => +x.replace(',', '.')) } : null;
+  }
   const q = encodeURIComponent;
   // rede(url, corpo) devolve o JSON; fonte fora do ar não derruba as outras
   async function procura(titulo, rede) {
@@ -33,5 +47,5 @@ window.Capas = (() => {
     // capa de série serve para qualquer volume, então compara sem o número, mas perde para a capa do volume certo
     return [...ol, ...al, ...wk].filter(c => c.img && !(c.forma && (c.forma < .5 || c.forma > .9)) && !vistos.has(c.img) && vistos.add(c.img)).map(c => ({ ...c, nota: c.serie ? nota(base, c.titulo) * .97 : nota(t, c.titulo) })).filter(c => c.nota > .3).sort((a, b) => b.nota - a.nota).slice(0, 9);
   }
-  return { limpa, separa, nota, procura, CERTA: .85 };
+  return { limpa, separa, serie, nota, procura, CERTA: .85 };
 })();

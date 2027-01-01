@@ -12,10 +12,7 @@ if [ ! -f $TJ ]; then
   sed 's#"onnxruntime-web/webgpu"#"./ort.wasm.bundle.min.mjs"#' $TJ.tmp > $TJ.novo; rm $TJ.tmp; mv $TJ.novo $TJ
 fi
 rm -rf obra; mkdir -p obra/{assets,cls,gen}
-cp ../leitor/{index.html,detector.js,texto.js,tradutor.js,temas.js,capas.js,app.js,lexend.woff2} exemplos/* traducao/* obra/assets/; cp unrar/license.txt obra/assets/licenca-unrar.txt; cp licenca-lexend.txt obra/assets/
-sed -i 's|<script src="tradutor.js">|<script>window.TRADUCAO="./"</script>\n&|' obra/assets/index.html
-# o app não tem internet: o link das fontes do Google sai (elas só servem aos exemplos desenhados na hora)
-sed -i '/^<link.*fonts.googleapis.com/d' obra/assets/index.html
+cp ../leitor/{tradutor.js,tradutor.html,mudanca.html} exemplos/*.png traducao/* lexend.ttf obra/assets/; cp unrar/license.txt obra/assets/licenca-unrar.txt; cp licenca-lexend.txt obra/assets/
 "$BT/aapt2.exe" compile --dir res -o obra/res.zip
 "$BT/aapt2.exe" link -o obra/base.apk -I "$J" --manifest AndroidManifest.xml --java obra/gen -A obra/assets --auto-add-overlay obra/res.zip
 javac -nowarn -encoding UTF-8 --release 11 -cp "$J" -d obra/cls $(find src obra/gen -name '*.java')

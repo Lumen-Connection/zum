@@ -15,8 +15,6 @@ import android.provider.Settings;
 import android.service.notification.Condition;
 import android.service.notification.ZenPolicy;
 import java.util.*;
-import org.json.JSONArray;
-import org.json.JSONObject;
 
 /**
  * Avisos quietos durante a leitura. "Só o essencial" e "Silêncio total" são regras de Não perturbe só do Zum:
@@ -78,20 +76,19 @@ class Silencio {
       z.allowCalls(ZenPolicy.PEOPLE_TYPE_ANYONE).allowRepeatCallers(true).allowMessages(ZenPolicy.PEOPLE_TYPE_ANYONE).allowAlarms(true).allowReminders(true).allowEvents(true);
       if (Build.VERSION.SDK_INT >= 30) z.allowConversations(ZenPolicy.CONVERSATION_SENDERS_ANYONE);
     }
-    AutomaticZenRule r = new AutomaticZenRule(modo == TOTAL ? "Zum: silêncio total" : "Zum: só o essencial", null, new ComponentName(c, Principal.class), LENDO, z.build(), NotificationManager.INTERRUPTION_FILTER_PRIORITY, true);
+    AutomaticZenRule r = new AutomaticZenRule(modo == TOTAL ? "Zum: silêncio total" : "Zum: só o essencial", null, new ComponentName(c, Tela.class), LENDO, z.build(), NotificationManager.INTERRUPTION_FILTER_PRIORITY, true);
     id = nm.addAutomaticZenRule(r); p.edit().putString(k, id).commit(); return id;
   }
 
-  /** Apps que a pessoa abre, para a lista. s: sugestão de calar. */
-  String apps() {
-    JSONArray o = new JSONArray(); PackageManager pm = c.getPackageManager(); Set<String> ja = new HashSet<>(); ja.add(c.getPackageName());
-    try {
-      for (ResolveInfo r : pm.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)) {
-        ApplicationInfo a = r.activityInfo.applicationInfo; if (!ja.add(a.packageName)) continue;
-        o.put(new JSONObject().put("p", a.packageName).put("n", String.valueOf(a.loadLabel(pm))).put("s", distrai(a)));
-      }
-    } catch (org.json.JSONException e) { throw new IllegalStateException(e); }
-    return o.toString();
+  static class App { String pacote, nome; boolean distrai; ApplicationInfo info; }
+  /** Apps que a pessoa abre, para a lista. Demora: rode fora da tela. */
+  List<App> apps() {
+    List<App> o = new ArrayList<>(); PackageManager pm = c.getPackageManager(); Set<String> ja = new HashSet<>(); ja.add(c.getPackageName());
+    for (ResolveInfo r : pm.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)) {
+      ApplicationInfo a = r.activityInfo.applicationInfo; if (!ja.add(a.packageName)) continue;
+      App x = new App(); x.pacote = a.packageName; x.nome = String.valueOf(a.loadLabel(pm)); x.distrai = distrai(a); x.info = a; o.add(x);
+    }
+    java.text.Collator ordem = java.text.Collator.getInstance(new Locale("pt", "BR")); o.sort((a, b) -> ordem.compare(a.nome, b.nome)); return o;
   }
   private static boolean distrai(ApplicationInfo a) {
     if (CONVERSA.contains(a.packageName)) return false;

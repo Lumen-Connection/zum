@@ -44,6 +44,8 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .livro>button:first-child{display:block;width:100%;padding:0;background:none;color:inherit;text-align:left;border-radius:12px;font-weight:400}
 .livro canvas,.livro img{display:block;width:100%;aspect-ratio:2/3;object-fit:cover;object-position:top;border-radius:12px;background:var(--toque)}
 .livro b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:10px;font-weight:600;line-height:1.3;overflow-wrap:anywhere}.livro small{display:block;margin-top:2px;font-size:14px;color:var(--ink2)}
+.pilha{padding-top:10px}.pilha::before,.pilha::after{content:"";position:absolute;z-index:-1;left:12px;right:12px;top:0;height:40px;border-radius:12px;background:var(--ink);opacity:.22}.pilha::after{left:6px;right:6px;top:5px;opacity:.38}.pilha{isolation:isolate}.pilha canvas,.pilha img{background:var(--solido)}
+#serie .grade{margin:20px 0 12px;grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}#sler{overflow-wrap:anywhere;padding:12px 20px}
 .barra{height:4px;border-radius:2px;background:var(--fio);margin-top:8px;overflow:hidden}.barra i{display:block;height:100%;border-radius:2px;background:var(--acc)}
 .livro .x{position:absolute;top:4px;right:4px;width:44px;min-height:44px;padding:0;border:7px solid #0000;border-radius:22px;background:#000000a6 padding-box;color:#fff}
 .livro .x svg{width:18px;height:18px}
@@ -85,6 +87,8 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke
 #fim{position:absolute;inset:0;display:grid;place-content:center;gap:12px;padding:24px;text-align:center;background:#0b0b12d1;-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);cursor:default}
 :root[data-vidro="1"] #fim{background:#0b0b12;-webkit-backdrop-filter:none;backdrop-filter:none}
 #fim h2{font-size:32px;font-weight:700;line-height:1.1;letter-spacing:-.03em;margin:0}#fim p{margin:0 0 12px}#fim button:last-child{background:var(--acc);color:var(--sobre)}
+#prox{padding:10px 20px 10px 10px;border-radius:20px;justify-content:flex-start;gap:14px;text-align:left;width:min(100%,360px);justify-self:center}#prox img{width:64px;aspect-ratio:2/3;object-fit:cover;object-position:top;border-radius:12px;flex:none}#prox small{display:block;font-size:14px;font-weight:400;margin-bottom:4px}#prox b{overflow-wrap:anywhere}
+#fim.tem #prox{background:var(--acc);color:var(--sobre)}#fim.tem #sair2{background:var(--toque);color:var(--ink)}
 nav{position:relative;display:flex;align-items:center;gap:4px;height:56px;margin:4px 10px max(8px,env(safe-area-inset-bottom,0px));padding:4px;border-radius:28px;max-width:560px;width:calc(100% - 20px);align-self:center;overflow:hidden}
 nav button{background:none;width:48px;height:48px;padding:0}nav button[aria-pressed=true]{background:var(--acc);color:var(--sobre)}nav button:disabled{opacity:.4}
 #onde{flex:1;text-align:center;font-size:14px;line-height:1.3;color:var(--ink2)}#onde b{display:block;font-size:16px;font-weight:600;color:#fff}#onde,#onde b{white-space:nowrap}
@@ -153,7 +157,7 @@ dialog>button{width:100%;margin-top:8px}.dois{display:flex;gap:8px}.dois button{
     <div id="mundo"></div>
     <div id="caixas"></div><div id="livro" hidden><div id="folha" lang="pt-BR"></div></div><div id="noite"></div>
     <div id="fala" hidden></div><div id="aviso" class="vidro" role="status" hidden></div>
-    <div id="fim" hidden><h2>Fim</h2><p id="fimt"></p><button id="denovo">Ler de novo</button><button id="sair2">Voltar à estante</button></div>
+    <div id="fim" hidden><h2>Fim</h2><p id="fimt"></p><button id="prox" hidden><img alt=""><span><small>Próxima edição</small><b></b></span></button><button id="denovo">Ler de novo</button><button id="sair2">Voltar à estante</button></div>
   </div>
   <div id="ferr" class="vidro" hidden><p id="dica"></p><div>
     <button id="novo" aria-pressed="false">Novo quadro</button><button id="apaga">Excluir</button><button id="ordem" aria-pressed="false">Refazer ordem</button>
@@ -191,6 +195,9 @@ dialog>button{width:100%;margin-top:8px}.dois{display:flex;gap:8px}.dois button{
   <div id="lista" hidden></div>
   <p id="pazfalta" role="status" hidden></p>
   <button id="pazpede" hidden>Permitir no Android</button><button id="pazok">Pronto</button>
+</dialog>
+<dialog id="serie" class="vidro"><h2 id="stit"></h2><p id="ssub"></p>
+  <button id="sler" class="pri"></button><div id="sgrade" class="grade"></div><button id="sfecha">Pronto</button>
 </dialog>
 <dialog id="ficha" class="vidro"><div id="fcab"><img id="fimg" alt=""><div><h2 id="ftit"></h2><p id="fsub"></p></div></div>
   <p id="fmsg" role="status" hidden></p><div id="opcoes"></div>

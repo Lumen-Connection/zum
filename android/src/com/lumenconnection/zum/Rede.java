@@ -5,7 +5,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 
-/** A única saída para a internet: busca de capas, só com a opção ligada e só nestes catálogos. */
+/** Busca de capas: só com a opção ligada (quem confere é a classe Capas) e só nestes catálogos. A outra saída para a internet é Pacotes. */
 class Rede {
   static final String[] CASAS = {"openlibrary.org", "archive.org", "anilist.co", "wikipedia.org", "wikimedia.org"};
   static boolean pode(URL u) {
@@ -19,7 +19,7 @@ class Rede {
       if (!pode(u)) throw new IOException("endereço fora da lista");
       HttpURLConnection c = (HttpURLConnection) u.openConnection();
       try {
-        c.setConnectTimeout(10000); c.setReadTimeout(15000); c.setInstanceFollowRedirects(false); c.setRequestProperty("User-Agent", "LeitorDeQuadrinhos/0.6 (Android)");
+        c.setConnectTimeout(10000); c.setReadTimeout(15000); c.setInstanceFollowRedirects(false); c.setRequestProperty("User-Agent", "Zum (Android)");
         if (corpo != null) { c.setDoOutput(true); c.setRequestProperty("Content-Type", "application/json"); try (OutputStream o = c.getOutputStream()) { o.write(corpo.getBytes(StandardCharsets.UTF_8)); } }
         int r = c.getResponseCode();
         if (r >= 300 && r < 400 && c.getHeaderField("Location") != null) { u = new URL(u, c.getHeaderField("Location")); corpo = null; continue; }

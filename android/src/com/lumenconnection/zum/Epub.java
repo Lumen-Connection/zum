@@ -16,7 +16,7 @@ import org.w3c.dom.NodeList;
 /** Índice de um EPUB: capítulos na ordem de leitura e a imagem de capa. */
 class Epub {
   final List<String> ordem = new ArrayList<>();
-  String capa;
+  String capa, lingua;
 
   static Epub abre(File f) throws Exception {
     try (ZipFile z = Acervo.abreZip(f)) {
@@ -34,6 +34,7 @@ class Epub {
         por.put(x.getAttribute("id"), c);
         if (x.getAttribute("media-type").startsWith("image/") && z.getEntry(c) != null && ((" " + x.getAttribute("properties") + " ").contains(" cover-image ") || (e.capa == null && x.getAttribute("id").equals(idCapa)))) e.capa = c;
       }
+      NodeList ls = todos(d, "language"); if (ls.getLength() > 0) e.lingua = ls.item(0).getTextContent().trim();
       NodeList rs = todos(d, "itemref");
       for (int i = 0; i < rs.getLength(); i++) { String c = por.get(((Element) rs.item(i)).getAttribute("idref")); if (c != null && z.getEntry(c) != null) e.ordem.add(c); }
       if (e.ordem.isEmpty()) throw new IOException("sem capitulos");

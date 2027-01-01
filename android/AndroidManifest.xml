@@ -1,18 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools" package="com.lumenconnection.zum" android:versionCode="8" android:versionName="0.8">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools" package="com.lumenconnection.zum" android:versionCode="9" android:versionName="0.9">
   <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34"/>
-  <!-- Só para a busca de capas, que nasce desligada. Quem usa é a classe Rede, e só com os catálogos da lista dela. -->
+  <!-- Busca de capas (Rede.java, nasce desligada) e idiomas que a pessoa manda baixar (Pacotes.java). Cada classe só fala com os endereços da lista dela. -->
   <uses-permission android:name="android.permission.INTERNET"/>
   <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"/>
   <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="29"/>
   <!-- Avisos quietos durante a leitura (Silencio.java e Avisos.java) -->
   <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY"/>
   <queries><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent></queries>
-  <application android:label="Zum" android:icon="@mipmap/icone" android:theme="@style/Tema" android:extractNativeLibs="true" android:allowBackup="false" android:requestLegacyExternalStorage="true">
-    <activity android:name=".Principal" android:exported="true" android:launchMode="singleTask" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|density|uiMode|fontScale|locale">
-      <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+  <application android:label="Zum" android:icon="@mipmap/ic_contafios" android:theme="@style/Tema" android:extractNativeLibs="true" android:allowBackup="false" android:requestLegacyExternalStorage="true">
+    <activity android:name=".Tela" android:exported="true" android:launchMode="singleTask" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|density|uiMode|fontScale|locale">
       <intent-filter><action android:name="android.app.action.AUTOMATIC_ZEN_RULE"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
     </activity>
+    <!-- Um apelido por ícone, e só um fica ligado (Icones.java). O primeiro guarda o nome antigo da tela: assim os atalhos de quem já usa continuam valendo. -->
+    <activity-alias android:name=".Principal" android:targetActivity=".Tela" android:icon="@mipmap/ic_contafios" android:label="Zum" android:enabled="true" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity-alias>
+    <activity-alias android:name=".IconePapel" android:targetActivity=".Tela" android:icon="@mipmap/ic_papel" android:label="Zum" android:enabled="false" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity-alias>
+    <activity-alias android:name=".IconeCiano" android:targetActivity=".Tela" android:icon="@mipmap/ic_ciano" android:label="Zum" android:enabled="false" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity-alias>
+    <activity-alias android:name=".IconeMagenta" android:targetActivity=".Tela" android:icon="@mipmap/ic_magenta" android:label="Zum" android:enabled="false" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity-alias>
+    <activity-alias android:name=".IconeAmarelo" android:targetActivity=".Tela" android:icon="@mipmap/ic_amarelo" android:label="Zum" android:enabled="false" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity-alias>
+    <activity-alias android:name=".IconeBanca" android:targetActivity=".Tela" android:icon="@mipmap/ic_banca" android:label="Zum" android:enabled="false" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity-alias>
+    <activity-alias android:name=".IconeManga" android:targetActivity=".Tela" android:icon="@mipmap/ic_manga" android:label="Zum" android:enabled="false" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity-alias>
+    <activity-alias android:name=".IconeNoite" android:targetActivity=".Tela" android:icon="@mipmap/ic_noite" android:label="Zum" android:enabled="false" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity-alias>
     <service android:name=".Avisos" android:label="Zum: avisos durante a leitura" android:exported="true" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
       <intent-filter><action android:name="android.service.notification.NotificationListenerService"/></intent-filter>
     </service>

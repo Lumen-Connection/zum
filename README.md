@@ -9,30 +9,38 @@ Leitor de HQ, mangá e livro para Android, feito para ninguém precisar dar zoom
 ## O que ele faz
 
 - **Um quadro por vez.** A página é dividida em quadros e cada um ocupa a tela. Quadros largos aparecem em partes, com a letra maior.
-- **Balão ampliado.** Toque numa fala para ler em letra grande. Falas em inglês podem ser traduzidas para o português, sem internet.
+- **Balão ampliado.** Toque numa fala para ler em letra grande. Falas em inglês podem ser traduzidas para o português, sem internet. Espanhol, francês, italiano, alemão e japonês são pacotes que você baixa se quiser.
 - **Livro com letra grande.** PDF e EPUB viram texto corrido, no tamanho que você escolher.
 - **Acha seus arquivos sozinho.** CBZ, CBR, PDF e EPUB do celular aparecem na estante.
+- **Séries.** Volumes da mesma coleção ficam empilhados, e o fim de um leva ao próximo.
 - **Leitura sem interrupção.** Ao abrir uma HQ, os avisos ficam quietos. Dá para deixar passar só o essencial, escolher os apps ou calar tudo, inclusive ligações. Ao fechar, tudo volta ao normal.
 - **Doze temas em vidro.** O padrão usa as cores do que você está lendo.
+- **Ícone do seu jeito.** São oito, em Ajustes. O novo aparece na tela inicial quando você sai do app.
 - **Capas pela internet, se você quiser.** Nasce desligado.
+
+![A escolha de ícone e o atalho trocado na tela inicial](docs/icones.png)
 
 ## Privacidade
 
 Nenhum arquivo sai do celular. Não há conta nem rastreamento.
 
-- **Internet:** usada só pela busca de capas, depois que você liga. Vai apenas o nome do arquivo, para Open Library, AniList e Wikipédia.
+- **Busca de capas:** só depois que você liga. Vai apenas o nome do arquivo, para Open Library, AniList e Wikipédia.
+- **Pacotes de idioma:** só quando você toca em Baixar. Vêm de huggingface.co e raw.githubusercontent.com, e nada do seu quadrinho é enviado.
 - **Não perturbe:** usado nos modos "Só o essencial" e "Silêncio total".
 - **Acesso a notificações:** usado só no modo "Eu escolho". O app vê de qual aplicativo o aviso veio e o adia. O título e o texto não são lidos ([Avisos.java](android/src/com/lumenconnection/zum/Avisos.java)).
 
 ## Desempenho
 
-A página do quadrinho não passa pelo navegador embutido. Ela é aberta pelo Android, analisada em Rust e desenhada numa superfície própria da GPU. No mesmo celular simulado, com páginas de 1988 × 3056:
+Estante, ajustes, quadrinhos e livros são nativos. As páginas são analisadas em Rust e desenhadas numa superfície própria da GPU. O navegador embutido do Android só é aberto para traduzir um balão e é fechado quando você sai da leitura.
 
-| | Imagens atrasadas ao passar de quadro | Travadas de 45 ms ou mais |
-|---|---|---|
-| 0.7, tudo em HTML | 71% | 124 |
-| 0.8, leitura nativa | 25% | 4 |
-| App nativo mínimo, para comparar | 20% | 11 |
+No mesmo celular simulado, com páginas de 1988 × 3056 e 30 toques, um por segundo:
+
+| | Imagens atrasadas | Travadas de 45 ms ou mais | Memória lendo |
+|---|---|---|---|
+| 0.8, só a página era nativa | 4% | 2 | cerca de 300 MB |
+| 0.9, tudo nativo | 2% | 0 | de 80 a 110 MB |
+
+Traduzir custa caro enquanto dura: de 680 a 900 MB a mais, devolvidos ao fechar a leitura. Falta medir em celulares de verdade.
 
 ## Gerar o APK
 
@@ -52,9 +60,9 @@ Sai `Zum.apk` na raiz. Só a primeira vez precisa de internet, para baixar a bib
 
 | Pasta | O que tem |
 |---|---|
-| `android/motor/` | Motor em Rust: acha os quadros e os balões de cada página |
-| `leitor/` | Estante, ajustes, livros e botões, em HTML, CSS e JavaScript puros |
-| `android/src/` | O app Android: desenho da página pela GPU, arquivos, avisos e busca de capas |
+| `android/motor/` | Motor em Rust: acha quadros, balões e texto em cada página e lê os capítulos de EPUB |
+| `android/src/` | O app Android: estante, leitura, ajustes, arquivos, avisos e busca de capas |
+| `leitor/` | A página invisível que traduz balões e a que traz os dados das versões até a 0.8 |
 | `android/traducao/` | Modelos de leitura de texto e de tradução que rodam no celular |
 | `android/unrar/`, `android/nativo/` | Leitura de CBR |
 

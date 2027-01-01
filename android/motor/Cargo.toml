@@ -1,9 +1,9 @@
 [package]
 name = "motor"
-version = "0.8.0"
+version = "0.9.0"
 edition = "2021"
 license = "AGPL-3.0-only"
-description = "Motor da Zum: acha quadros e balões olhando só os pixels"
+description = "Motor da Zum: acha quadros, balões e texto olhando só os pixels, e lê capítulos de EPUB"
 
 [lib]
 crate-type = ["cdylib", "rlib"]

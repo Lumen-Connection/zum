@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Mudança</title>
+<script>
+// Roda uma vez, na primeira abertura depois da 0.8: entrega ao app o progresso e os arquivos que moravam no navegador embutido.
+(async () => {
+  try {
+    App.estado(localStorage.getItem('zum') || '{}');
+    const b = await new Promise((ok, no) => { const r = indexedDB.open('zum', 1); r.onupgradeneeded = () => r.result.createObjectStore('arquivos', { keyPath: 'id' }); r.onsuccess = () => ok(r.result); r.onerror = no; });
+    const rs = await new Promise((ok, no) => { const q = b.transaction('arquivos').objectStore('arquivos').getAll(); q.onsuccess = () => ok(q.result); q.onerror = no; });
+    const manda = async f => { for (let i = 0; i < f.size; i += 786432) { const u = new Uint8Array(await f.slice(i, i + 786432).arrayBuffer()); let s = ''; for (let k = 0; k < u.length; k += 8192) s += String.fromCharCode(...u.subarray(k, k + 8192)); App.pedaco(btoa(s)); } };
+    for (const r of rs) try { App.comeca(r.id, r.titulo, !r.zip); if (r.zip) await manda(r.zip); else for (const f of r.imgs) { App.imagem(f.name); await manda(f); } App.termina(true); } catch (e) { App.termina(false); }
+    App.fim(true);
+  } catch (e) { App.fim(false); }
+})();
+</script>

@@ -17,7 +17,8 @@ import android.view.animation.PathInterpolator;
 class Folha extends SurfaceView implements SurfaceHolder.Callback2, Choreographer.FrameCallback {
   private static final long TEMPO = 420_000_000L;
   private final PathInterpolator curva = new PathInterpolator(.3f, .7f, .2f, 1);
-  private final Paint tinta = new Paint(Paint.FILTER_BITMAP_FLAG), fundo = new Paint(), sombra = new Paint();
+  private final Paint tinta = new Paint(Paint.FILTER_BITMAP_FLAG), sombra = new Paint();
+  private Temas.Fundo luz;
   private final HandlerThread linha = new HandlerThread("folha", android.os.Process.THREAD_PRIORITY_DISPLAY);
   private final Handler mao;
   private final float animacao;
@@ -25,7 +26,6 @@ class Folha extends SurfaceView implements SurfaceHolder.Callback2, Choreographe
   private final float[] de = new float[7], ate = new float[7], ja = new float[7];
   private final RectF palco = new RectF();
   private Bitmap mapa; private int w, h; private long inicio; private boolean viva, marcado, anda;
-  private float graus; private int[] cores = {0xff15181e, 0xff15181e}; private float[] onde = {0, 1};
 
   Folha(Context c) {
     super(c); setVisibility(INVISIBLE); getHolder().addCallback(this); linha.start(); mao = new Handler(linha.getLooper());
@@ -40,7 +40,7 @@ class Folha extends SurfaceView implements SurfaceHolder.Callback2, Choreographe
   }
   void some() { setVisibility(INVISIBLE); mao.post(() -> { mapa = null; anda = false; }); }
   void fecha() { linha.quitSafely(); }
-  void fundo(float g, int[] c, float[] o) { mao.post(() -> { graus = g; cores = c; onde = o; pintaFundo(); marca(); }); }
+  void tema(String css, float dens) { Temas.Fundo f = new Temas.Fundo(css, dens, false); mao.post(() -> { luz = f; pintaFundo(); marca(); }); }
 
   private void marca() { if (viva && !marcado) { marcado = true; Choreographer.getInstance().postFrameCallback(this); } }
   @Override public void doFrame(long t) {
@@ -55,19 +55,18 @@ class Folha extends SurfaceView implements SurfaceHolder.Callback2, Choreographe
     Canvas c = null;
     try {
       c = getHolder().getSurface().lockHardwareCanvas();
-      c.drawRect(0, 0, w, h, fundo); c.drawRect(0, 0, w, h, sombra); if (mapa == null) return;
+      if (luz != null) luz.draw(c); c.drawRect(0, 0, w, h, sombra); if (mapa == null) return;
       c.clipRect(palco); c.translate(palco.left + ja[1], palco.top + ja[2]); c.scale(ja[0], ja[0]); c.clipRect(ja[3], ja[4], ja[5], ja[6]);
       c.drawBitmap(mapa, 0, 0, tinta);
     } catch (IllegalStateException | IllegalArgumentException | Surface.OutOfResourcesException e) { android.util.Log.w("Zum", "folha", e);
     } finally { if (c != null) try { getHolder().getSurface().unlockCanvasAndPost(c); } catch (RuntimeException e) { android.util.Log.w("Zum", "folha", e); } }
   }
-  /** Mesma conta do degradê em CSS, para o tema não mudar de cara ao abrir a leitura. */
+  /** A luz do tema, bem baixa, para o desenho mandar. */
   private void pintaFundo() {
-    if (w == 0) return;
-    double a = Math.toRadians(graus), s = Math.sin(a), c = -Math.cos(a), m = (Math.abs(w * s) + Math.abs(h * c)) / 2;
-    fundo.setShader(new LinearGradient((float) (w / 2f - s * m), (float) (h / 2f - c * m), (float) (w / 2f + s * m), (float) (h / 2f + c * m), cores, onde, Shader.TileMode.CLAMP));
-    sombra.setShader(new LinearGradient(0, 0, 0, h, new int[]{0xc708080c, 0xb008080c, 0x6608080c}, new float[]{0, .7f, 1}, Shader.TileMode.CLAMP));
+    if (w == 0) return; if (luz != null) luz.setBounds(0, 0, w, h);
+    sombra.setShader(new LinearGradient(0, 0, 0, h, SOMBRA, new float[]{0, .7f, 1}, Shader.TileMode.CLAMP));
   }
+  static final int[] SOMBRA = {0xc708080c, 0xb808080c, 0x9008080c};
 
   @Override public void surfaceCreated(SurfaceHolder s) { }
   @Override public void surfaceChanged(SurfaceHolder s, int f, int l, int a) { espera(() -> { viva = true; w = l; h = a; pintaFundo(); desenha(); }); }

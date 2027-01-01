@@ -1,12 +1,17 @@
-//! Motor da Zum. Recebe a página já aberta na memória e devolve os quadros, ou o balão sob o dedo.
+//! Motor da Zum. Da página já aberta na memória tira os quadros, o balão sob o dedo ou o texto corrido do livro.
+//! Também lê os capítulos de EPUB.
 //! Não guarda nada entre chamadas e não faz cópia da página inteira.
 
 #[cfg(target_os = "android")]
 mod android;
 mod balao;
+pub mod capitulo;
+mod ordem;
 mod quadros;
+pub mod texto;
 
 pub use balao::{balao, Balao};
+pub use ordem::ordena;
 pub use quadros::quadros;
 
 /// Página em RGBA, com `passo` bytes por linha.
@@ -136,11 +141,36 @@ mod testes {
     }
 
     #[test]
+    fn texto_em_linhas_e_paragrafos() {
+        let (w, h) = (1000, 1400);
+        let mut p = folha(w, h);
+        // dez linhas de oito palavras; a sexta começa recuada, então abre outro parágrafo
+        for l in 0..10 {
+            for c in 0..8 {
+                let x = 100 + c * 100 + if l == 5 && c == 0 { 40 } else { 0 };
+                pinta(&mut p, w, (x, 200 + l * 40, if c == 0 && l == 5 { 46 } else { 86 }, 4), 0);
+                pinta(&mut p, w, (x, 212 + l * 40, if c == 0 && l == 5 { 46 } else { 86 }, 6), 0);
+                pinta(&mut p, w, (x, 200 + l * 40, 5, 18), 0);
+            }
+        }
+        let g = Pagina { px: &p, w, h, passo: w * 4 };
+        let a = texto::analisa(g);
+        assert!(a.texto && a.med == 18., "{}", a.med);
+        let ns: Vec<_> = a.itens.iter().map(|i| if let texto::Item::Paragrafo(p) = i { p.ws.len() } else { 0 }).collect();
+        assert_eq!(ns, [40, 40]);
+        assert_eq!(texto::angulo(g), 0.);
+        let mut m = vec![0; w * h];
+        texto::mascara(g, a.papel, &mut m, w);
+        assert_eq!((m[0], m[200 * w + 102]), (0, 255));
+    }
+
+    #[test]
     fn tamanhos_estranhos_nao_quebram() {
         for (w, h) in [(1, 1), (2, 3), (1, 900), (900, 1), (7, 7)] {
             let p = folha(w, h);
             let g = Pagina { px: &p, w, h, passo: w * 4 };
             assert_eq!(quadros(g).len(), 1);
+            assert!(texto::analisa(g).itens.is_empty() && texto::angulo(g) == 0.);
             for (x, y) in [(0., 0.), (-50., 9999.), (f32::NAN, 1.)] {
                 assert!(balao(g, x, y).is_none());
             }

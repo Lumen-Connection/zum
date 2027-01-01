@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Tradutor da Zum</title>
+<script>window.TRADUCAO = './'</script>
+<script src="tradutor.js"></script>
+<script>
+// Página sem tela: o app manda o balão e recebe o português (Traducao.java).
+const prepara = id => { Tradutor.prepara(id).catch(e => console.warn('tradução', e)); };
+async function balao(n, id) {
+  try {
+    const im = new Image(); im.src = 'balao.png?' + n; await im.decode();
+    const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; c.getContext('2d', { willReadFrequently: true }).drawImage(im, 0, 0);
+    const r = await Tradutor.balao(c, id); App.fala(n, JSON.stringify({ pt: r.pt, certeza: r.certeza }), r.cv ? r.cv.toDataURL('image/png').split(',')[1] : '');
+  } catch (e) { console.warn('tradução', e); App.fala(n, null, ''); }
+}
+App.pronta();
+</script>

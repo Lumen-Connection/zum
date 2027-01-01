@@ -20,38 +20,60 @@ import java.util.function.Consumer;
 import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
-import org.json.JSONArray;
-import org.json.JSONObject;
 
-/** Procura quadrinhos e PDFs no celular e entrega as páginas. Só lê: nunca muda nem apaga arquivo. */
+/** Procura quadrinhos e livros no celular e entrega as páginas. Nos arquivos da pessoa só lê: nunca muda nem apaga. */
 class Acervo {
   static class Item { File f; boolean pdf, rar; int n; Epub epub; }
+  static class Achados { boolean acesso, erro; int ruins; final List<Obra> obras = new ArrayList<>(); }
   private static final Pattern IMG = Pattern.compile("(?i).+\\.(jpe?g|png|webp|gif|bmp|avif)$");
   private final Context ctx;
   private final SharedPreferences conta;
   private final Map<String, Item> itens = new ConcurrentHashMap<>();
   private final ExecutorService fila = Executors.newSingleThreadExecutor();
   private final Object trava = new Object();
-  private boolean buscando;
+  private boolean buscando, depoisAcesso; private Consumer<Achados> depois;
   // Último arquivo aberto, para não reabrir a cada página.
   private String aberto; private ZipFile zip; private List<ZipEntry> paginas; private PdfRenderer pdf; private File[] soltas;
 
   Acervo(Context c) { ctx = c; conta = c.getSharedPreferences("contagem", 0); }
 
+  // ---- Exemplos que vêm no app ----
+  private static final String[][] EXEMPLOS = {{"farol", "O último farol", "HQ"}, {"entrega", "Entrega às três", "Mangá"}, {"lighthouse", "The Last Lighthouse", "HQ em inglês"}};
+  static List<Obra> exemplos() {
+    List<Obra> r = new ArrayList<>();
+    for (String[] e : EXEMPLOS) { Obra o = new Obra(); o.id = e[0]; o.titulo = o.arq = e[1]; o.tipo = e[2]; o.n = 2; o.exemplo = true; o.rtl = e[0].equals("entrega"); r.add(o); }
+    return r;
+  }
+  private InputStream exemplo(String id, int i) throws IOException { for (int j = 0; j < EXEMPLOS.length; j++) if (EXEMPLOS[j][0].equals(id)) return ctx.getAssets().open("ex-" + j + "-" + i + ".png"); return null; }
+
+  // ---- Arquivos que a pessoa trouxe um a um: viram cópia na pasta do app ----
+  File meus() { File d = new File(ctx.getFilesDir(), "meus"); d.mkdirs(); return d; }
+  void apagaMeu(String id) { Item it = itens.get(id); if (it != null && it.f.getParentFile().equals(meus())) { synchronized (trava) { if (id.equals(aberto)) fecha(); } it.f.delete(); tiraCapa(id); } }
+  /** Nome ainda não usado na pasta do app. */
+  File livre(String titulo, String ext) { String n = titulo.replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", " ").trim().replaceAll("^\\.+", ""); if (n.isEmpty()) n = "Sem nome"; if (n.length() > 100) n = n.substring(0, 100).trim(); File f = new File(meus(), n + "." + ext); for (int i = 2; f.exists(); i++) f = new File(meus(), n + " (" + i + ")." + ext); return f; }
+  static String id(File f) throws Exception { return resumo(f.getName() + "|" + f.length()); }
+
+  /** A extensão certa para um arquivo recém-chegado, ou nulo se não é nada que o Zum abra. */
+  static String ext(File f, String nome) {
+    String a = assina(f); if (!a.equals("zip")) return a.isEmpty() ? null : a.equals("rar") ? "cbr" : a; if (nome.toLowerCase(Locale.ROOT).endsWith(".epub")) return "epub";
+    try (ZipFile z = abreZip(f)) { return z.getEntry("META-INF/container.xml") != null ? "epub" : "cbz"; } catch (IOException e) { return "cbz"; }
+  }
+
   // ---- Busca ----
-  synchronized void busca(Consumer<String> pronto) {
-    if (buscando) return;
+  /** Pedido feito no meio de uma busca espera ela acabar e roda em seguida; dois na espera viram um só. */
+  synchronized void busca(boolean acesso, Consumer<Achados> pronto) {
+    if (buscando) { Consumer<Achados> p = depois; depois = p == null ? pronto : a -> { p.accept(a); pronto.accept(a); }; depoisAcesso = acesso; return; }
     buscando = true;
     fila.execute(() -> {
-      String r;
-      try { r = varre(); } catch (Exception e) { r = "{\"acesso\":true,\"erro\":true,\"itens\":[],\"fora\":{}}"; }
-      synchronized (this) { buscando = false; }
-      pronto.accept(r);
+      Achados r;
+      try { r = varre(acesso); } catch (Exception e) { android.util.Log.w("Zum", "busca", e); r = new Achados(); r.erro = true; }
+      r.acesso = acesso;
+      pronto.accept(r); Consumer<Achados> p; synchronized (this) { buscando = false; p = depois; depois = null; if (p != null) busca(depoisAcesso, p); }
     });
   }
 
-  private List<File> raizes() {
-    LinkedHashSet<File> r = new LinkedHashSet<>();
+  private List<File> raizes(boolean acesso) {
+    LinkedHashSet<File> r = new LinkedHashSet<>(); r.add(meus()); if (!acesso) return new ArrayList<>(r);
     r.add(Environment.getExternalStorageDirectory());
     if (Build.VERSION.SDK_INT >= 30) {
       for (StorageVolume v : ctx.getSystemService(StorageManager.class).getStorageVolumes()) if (v.getDirectory() != null) r.add(v.getDirectory());
@@ -59,11 +81,11 @@ class Acervo {
     return new ArrayList<>(r);
   }
 
-  private String varre() throws Exception {
-    JSONArray lista = new JSONArray(); int ruins = 0;
+  private Achados varre(boolean acesso) throws Exception {
+    Achados sai = new Achados(); File meus = meus();
     Map<String, Item> novos = new HashMap<>(); Set<String> vistos = new HashSet<>();
     SharedPreferences.Editor ed = conta.edit();
-    for (File raiz : raizes()) {
+    for (File raiz : raizes(acesso)) {
       Deque<File> pilha = new ArrayDeque<>(); pilha.push(raiz);
       while (!pilha.isEmpty()) {
         File[] fs = pilha.pop().listFiles();
@@ -79,21 +101,21 @@ class Acervo {
           if (!vistos.add(id)) continue;
           String tipo = assina(f); if (ext.equals("epub")) tipo = tipo.equals("zip") ? "epub" : "";
           boolean comum = ext.equals("zip") || ext.equals("rar");
-          if (tipo.isEmpty()) { if (!comum) ruins++; continue; }
+          if (tipo.isEmpty()) { if (!comum) sai.ruins++; continue; }
           int n = conta.getInt(id, -1);
           if (n < 0) { n = conta(f, tipo, comum); ed.putInt(id, n); }
           Epub ep = null;
           if (tipo.equals("epub") && n > 0) { Item velho = itens.get(id); try { ep = velho != null ? velho.epub : Epub.abre(f); } catch (Exception e) { n = 0; } }
-          if (n == 0) { if (!comum) ruins++; continue; }
+          if (n == 0) { if (!comum) sai.ruins++; continue; }
           Item it = new Item(); it.f = f; it.pdf = tipo.equals("pdf"); it.rar = tipo.equals("rar"); it.n = n; it.epub = ep; novos.put(id, it);
-          JSONObject o = new JSONObject().put("id", id).put("titulo", nome.substring(0, pt).replace('_', ' ').trim()).put("pdf", it.pdf).put("cbr", it.rar).put("n", n);
-          if (ep != null) o.put("epub", true).put("ordem", new JSONArray(ep.ordem));
-          lista.put(o);
+          Obra o = new Obra(); o.id = id; o.arq = nome.substring(0, pt).replace('_', ' ').trim(); o.pasta = f.getParentFile().getName(); o.pdf = it.pdf; o.rar = it.rar; o.epub = ep != null; o.n = n; o.meu = f.getParentFile().equals(meus);
+          o.tipo = o.pdf ? "PDF" : o.epub ? "EPUB" : "Quadrinho"; if (ep != null) o.ordem = ep.ordem; o.titulo = Series.titulo(o); if (!o.pdf) o.ed = Series.edicao(o.arq, o.meu ? "" : o.pasta);
+          sai.obras.add(o);
         }
       }
     }
     ed.apply(); itens.keySet().retainAll(novos.keySet()); itens.putAll(novos);
-    return new JSONObject().put("acesso", true).put("itens", lista).put("fora", new JSONObject().put("ruins", ruins)).toString();
+    sai.obras.sort((a, b) -> natural(a.arq, b.arq)); return sai;
   }
 
   /** O começo do arquivo diz o que ele é: muito ".cbr" por aí é ZIP, e o contrário também. */
@@ -191,17 +213,11 @@ class Acervo {
   }
   private void fecha() { aberto = null; try { if (zip != null) zip.close(); } catch (IOException e) { } if (pdf != null) pdf.close(); zip = null; pdf = null; paginas = null; soltas = null; }
 
-  InputStream pagina(String id, int i) throws IOException {
-    synchronized (trava) {
-      prepara(id);
-      if (soltas != null) { if (!soltas[i].exists()) { aberto = null; } return new FileInputStream(soltas[i]); }
-      return new ByteArrayInputStream(pdf != null ? jpeg(desenha(pdf, i, 2400), 94) : le(zip, paginas.get(i)));
-    }
-  }
-  /** A mesma página, já aberta na memória para a folha nativa. O limite de 2600 é o mesmo do leitor em HTML: as correções de quadro valem nos dois. */
+  /** A página aberta na memória. O limite de 2600 não pode mudar: as correções de quadro da pessoa estão nessa medida. */
   Bitmap mapa(String id, int i) throws IOException {
-    byte[] b;
-    synchronized (trava) {
+    byte[] b; InputStream ex = exemplo(id, i);
+    if (ex != null) b = tudo(ex);
+    else synchronized (trava) {
       prepara(id);
       if (pdf != null) return desenha(pdf, i, 2400);
       b = soltas != null ? java.nio.file.Files.readAllBytes(soltas[i].toPath()) : le(zip, paginas.get(i));
@@ -218,12 +234,9 @@ class Acervo {
     }
     return m.getConfig() == Bitmap.Config.ARGB_8888 ? m : m.copy(Bitmap.Config.ARGB_8888, false);
   }
-  /** Um arquivo de dentro do EPUB: capítulo ou imagem. */
-  InputStream parte(String id, String nome) throws IOException {
-    Item it = itens.get(id);
-    if (it == null || it.epub == null) throw new FileNotFoundException(id);
-    try (ZipFile z = abreZip(it.f)) { ZipEntry e = z.getEntry(nome); if (e == null) throw new FileNotFoundException(nome); return new ByteArrayInputStream(le(z, e)); }
-  }
+  /** O EPUB aberto, para ler o capítulo e as imagens dele. Quem pede fecha. */
+  ZipFile epub(String id) throws IOException { Item it = itens.get(id); if (it == null || it.epub == null) throw new FileNotFoundException(id); return abreZip(it.f); }
+  String lingua(String id) { Item it = itens.get(id); return it == null || it.epub == null ? null : it.epub.lingua; }
   // ---- Capa escolhida na internet: fica em arquivos do app, a original não é tocada ----
   private File escolhida(String id) throws IOException { if (!id.matches("c[0-9a-f]{16}")) throw new IOException("id"); return new File(new File(ctx.getFilesDir(), "capas"), id + ".jpg"); }
   void guardaCapa(String id, byte[] b) throws IOException {
@@ -240,6 +253,7 @@ class Acervo {
   void tiraCapa(String id) { try { escolhida(id).delete(); } catch (IOException e) { } }
 
   InputStream capa(String id) throws IOException {
+    InputStream ex = exemplo(id, 0); if (ex != null) return ex;
     if (id.matches("c[0-9a-f]{16}") && itens.containsKey(id) && escolhida(id).exists()) return new FileInputStream(escolhida(id));
     File pasta = new File(ctx.getCacheDir(), "capas"), f = new File(pasta, id + ".jpg");
     Item it = itens.get(id);
@@ -277,6 +291,7 @@ class Acervo {
     }
   }
   private static byte[] jpeg(Bitmap b, int q) { ByteArrayOutputStream o = new ByteArrayOutputStream(); b.compress(Bitmap.CompressFormat.JPEG, q, o); b.recycle(); return o.toByteArray(); }
+  static byte[] tudo(InputStream in) throws IOException { try (InputStream x = in) { ByteArrayOutputStream o = new ByteArrayOutputStream(); byte[] b = new byte[65536]; for (int n; (n = x.read(b)) > 0;) o.write(b, 0, n); return o.toByteArray(); } }
   static byte[] le(ZipFile z, ZipEntry e) throws IOException {
     if (e.getSize() > 80_000_000L) throw new IOException("imagem grande demais");
     ByteArrayOutputStream o = new ByteArrayOutputStream(); byte[] b = new byte[65536];

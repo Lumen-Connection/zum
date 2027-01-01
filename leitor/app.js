@@ -84,14 +84,49 @@
     const cv = document.createElement('canvas'), g = cv.getContext('2d', { willReadFrequently: true }); cv.width = 720; cv.height = 1080; g.fillStyle = `hsl(${[...t].reduce((s, c) => (s * 31 + c.charCodeAt()) % 360, 7)},38%,28%)`; g.fillRect(0, 0, 720, 1080); g.fillStyle = '#fff'; g.font = '600 64px Lexend, sans-serif';
     let l = '', y = 330; for (const w of t.split(/\s+/)) { if (l && g.measureText(l + ' ' + w).width > 600) { g.fillText(l, 60, y, 600); y += 82; l = w; if (y > 1000) break; } else l = l ? l + ' ' + w : w; } g.fillText(l, 60, y, 600); return cv;
   }
+  // ---- Séries: duas ou mais edições do mesmo nome viram uma pilha ----
+  // PDF fica de fora: "Conta 01" e "Conta 02" não são uma coleção.
+  const antesDe = (a, b) => { for (let i = 0; i < Math.max(a.n.length, b.n.length); i++) { const d = (a.n[i] ?? 0) - (b.n[i] ?? 0); if (d) return d; } return 0; };
+  function series() {
+    const m = new Map();
+    for (const l of livros) {
+      if (!l.achado || l.pdf || estado.oculto[l.id]) continue;
+      l.ed ??= Capas.serie(l.arq, l.pasta) || 0; if (!l.ed) continue;
+      const k = (l.epub ? 'e ' : 'q ') + l.ed.chave; if (!m.has(k)) m.set(k, { chave: k, nome: l.ed.nome, ls: [] }); m.get(k).ls.push(l);
+    }
+    for (const [k, s] of m) { s.ls.sort((a, b) => antesDe(a.ed, b.ed) || natural.compare(a.arq, b.arq)); if (!antesDe(s.ls[0].ed, s.ls.at(-1).ed)) m.delete(k); }
+    return [...m.values()];
+  }
+  const serieDe = l => series().find(s => s.ls.some(o => o.id === l.id));
+  const proxima = l => serieDe(l)?.ls.find(o => antesDe(o.ed, l.ed) > 0);
+  const comecou = l => { const e = doLivro(l.id); return !!(e.pag || e.passo || e.frac); };
+  // Onde a pessoa está na série: a última que ela abriu, ou a seguinte se já terminou.
+  function daVez(s) {
+    const u = s.ls.find(l => l.id === estado.ultimo) || s.ls.findLast(l => !doLivro(l.id).fim && comecou(l)) || s.ls.findLast(l => doLivro(l.id).fim);
+    return u ? doLivro(u.id).fim ? s.ls.find(o => antesDe(o.ed, u.ed) > 0) || u : u : s.ls[0];
+  }
+  // Edição nova começa com o sentido e a tradução que a pessoa já escolheu em outra da mesma série.
+  function herda(l) {
+    const e = doLivro(l.id), ls = serieDe(l)?.ls; if (!ls) return;
+    const i = ls.findIndex(o => o.id === l.id), perto = [...ls.slice(0, i).reverse(), ...ls.slice(i + 1)];
+    for (const k of ['rtl', 'trad']) if (e[k] == null) { const o = perto.find(o => estado.livros[o.id]?.[k] != null); if (o) e[k] = estado.livros[o.id][k]; }
+  }
   const pct = l => { const e = doLivro(l.id); return e.fim ? 100 : Math.round(e.pag / l.n * 100); };
-  let vezE = 0;
+  let vezE = 0, serieAberta = '';
   async function estante() {
     const eu = ++vezE;
-    const alvo = livros.find(l => l.id === estado.ultimo && !estado.oculto[l.id]) || livros.find(l => l.achado && !l.pdf && !estado.oculto[l.id]) || livros[0], e = doLivro(alvo.id);
+    let alvo = livros.find(l => l.id === estado.ultimo && !estado.oculto[l.id]); if (alvo && doLivro(alvo.id).fim) alvo = proxima(alvo) || alvo;
+    alvo ||= livros.find(l => l.achado && !l.pdf && !estado.oculto[l.id]) || livros[0]; const e = doLivro(alvo.id);
     $('htit').textContent = alvo.titulo; $('hacao').textContent = e.fim ? 'Ler de novo' : e.pag || e.passo || e.frac ? 'Continuar' : 'Começar a ler';
     $('hsub').textContent = `${alvo.epub ? 'Parte' : 'Página'} ${e.fim ? 1 : e.pag + 1} de ${alvo.n}`; $('hero').onclick = $('mini').onclick = () => abre(alvo);
     $('mini').querySelector('b').textContent = alvo.titulo; $('mini').querySelector('small').textContent = $('hsub').textContent; $('mini').setAttribute('aria-label', `${$('hacao').textContent}: ${alvo.titulo}`);
+    const pilhas = series(), pilhaDe = new Map(pilhas.flatMap(s => s.ls.map(l => [l, s])));
+    const pilha = s => {
+      const l = daVez(s), d = cartao(l), lidas = s.ls.filter(o => doLivro(o.id).fim).length, p = Math.round(s.ls.reduce((t, o) => t + pct(o), 0) / s.ls.length);
+      d.classList.add('pilha'); d.querySelector('.x')?.remove(); d.querySelector('b').textContent = s.nome; d.querySelector('small').textContent = `${s.ls.length} edições` + (lidas ? `, ${lidas} ${lidas > 1 ? 'lidas' : 'lida'}` : '');
+      d.querySelector('i').style.width = p + '%'; d.querySelector('.barra').hidden = !p; d.firstChild.onclick = () => abreSerie(s.chave); return d;
+    };
+    const emPilhas = ls => { const ja = new Set(); return ls.flatMap(l => { const s = pilhaDe.get(l); if (!s) return [cartao(l)]; if (ja.has(s)) return []; ja.add(s); return [pilha(s)]; }); };
     const cartao = l => {
       const d = document.createElement('div'); d.className = 'livro';
       d.innerHTML = '<button>' + (l.capa ? '<img alt="" loading="lazy">' : '<canvas width="360" height="540"></canvas>') + '<b></b><small></small><div class="barra"><i></i></div></button>';
@@ -108,12 +143,22 @@
       }
       return d;
     };
+    // A tela da série usa os mesmos cartões e se refaz junto com a estante.
+    pintaSerie = () => {
+      const s = series().find(s => s.chave === serieAberta); if (!s) return $('serie').close();
+      const l = daVez(s), lidas = s.ls.filter(o => doLivro(o.id).fim).length; $('stit').textContent = s.nome; $('ssub').textContent = `${s.ls.length} edições neste celular` + (lidas ? `, ${lidas} ${lidas > 1 ? 'lidas' : 'lida'}.` : '.');
+      $('sgrade').replaceChildren(...s.ls.map(cartao)); $('sler').textContent = `${doLivro(l.id).fim ? 'Ler de novo' : comecou(l) ? 'Continuar' : 'Ler'}: ${l.titulo}`; $('sler').onclick = () => abre(l);
+    };
+    if ($('serie').open) pintaSerie();
     const visiveis = livros.filter(l => !estado.oculto[l.id]), livrosEpub = visiveis.filter(l => l.epub), seus = visiveis.filter(l => !l.pdf && !l.epub && (l.meu || l.achado)), pdfs = visiveis.filter(l => l.pdf), ex = visiveis.filter(l => !l.meu && !l.achado);
     const grupos = Nativo ? [['Seus quadrinhos', seus], ['Seus livros', livrosEpub], ['Seus PDFs', pdfs], ['Exemplos', ex]] : [['Sua estante', visiveis]];
-    $('livros').replaceChildren(...grupos.filter(g => g[1].length).flatMap(([t, ls]) => { const h = document.createElement('h2'), g = document.createElement('div'); h.textContent = t; g.className = 'grade'; g.append(...ls.map(cartao)); return [h, g]; }));
+    $('livros').replaceChildren(...grupos.filter(g => g[1].length).flatMap(([t, ls]) => { const h = document.createElement('h2'), g = document.createElement('div'); h.textContent = t; g.className = 'grade'; g.append(...emPilhas(ls)); return [h, g]; }));
     const nOc = livros.filter(l => estado.oculto[l.id]).length; $('ocultos').hidden = !nOc; $('ocultos').textContent = `Mostrar ${nOc} ${nOc > 1 ? 'escondidos' : 'escondido'}`;
     try { const p = await inteiro(await pagina(alvo, alvo.epub ? 0 : e.pag)); if (eu !== vezE) return; const qs = quadrosDe(alvo, e.pag, p); $('heroi').height = 1100 / clamp(qs[0].w / qs[0].h, .9, 1.15); recorte($('heroi'), p.cv, qs[0]); recorte($('mini').querySelector('canvas'), p.cv, qs[0]); colore(alvo); } catch {}
   }
+  let pintaSerie = () => {};
+  function abreSerie(k) { serieAberta = k; if (!$('serie').open) $('serie').showModal(); pintaSerie(); $('serie').scrollTop = 0; }
+  $('sfecha').onclick = () => $('serie').close(); $('serie').onclick = e => { if (e.target === $('serie')) $('serie').close(); };
   $('arq').onchange = async ev => {
     const fs = [...ev.target.files]; ev.target.value = ''; if (!fs.length) return;
     $('msg').textContent = 'Abrindo...';
@@ -267,6 +312,7 @@
   let relogio;
   function avisa(t, ms = 4200) { $('aviso').textContent = t; $('aviso').hidden = false; clearTimeout(relogio); relogio = setTimeout(() => $('aviso').hidden = true, ms); }
   async function abre(l) {
+    if ($('serie').open) $('serie').close(); herda(l);
     Nativo?.lendo(true); livro = l; colore(l); inteira = editando = false; pg = null; $('estante').hidden = true; $('leitor').hidden = false; $('fim').hidden = $('fala').hidden = true; $('ferr').hidden = true; $('aviso').hidden = true;
     const e = doLivro(l.id); if (e.fim) { e.fim = 0; e.pag = e.passo = e.frac = 0; }
     usaModo(!!l.epub || e.modo === 1); aplica(); palco.focus({ preventScroll: true }); if (l.cbr || l.pdf) avisa(`Abrindo o ${l.tipo === 'PDF' ? 'PDF' : 'CBR'}...`, 120000);
@@ -290,7 +336,10 @@
     else if (n < 0) { if (pag) vaiPagina(pag - 1, -1); }
     else if (pag + 1 < livro.n) vaiPagina(pag + 1); else acabou();
   }
-  function acabou() { doLivro(livro.id).fim = 1; salva(); $('fimt').textContent = `Você terminou “${livro.titulo}”.`; $('fim').hidden = false; }
+  function acabou() { doLivro(livro.id).fim = 1; salva(); const p = proxima(livro), a = livro.ed?.n, b = p?.ed.n, pulou = p && a.length === 1 && b.length === 1 && Math.floor(b[0]) - Math.floor(a[0]) > 1;
+    $('fimt').textContent = `Você terminou “${livro.titulo}”.` + (pulou ? ` A edição ${Math.floor(a[0]) + 1} não está neste celular.` : '');
+    $('prox').hidden = !p; $('fim').classList.toggle('tem', !!p); if (p) { $('prox').querySelector('b').textContent = p.titulo; const im = $('prox').querySelector('img'); im.hidden = false; im.onerror = () => im.hidden = true; im.src = p.capa; $('prox').onclick = () => { someFolha(); mundo.querySelector('canvas')?.remove(); abre(p); }; }
+    $('fim').hidden = false; }
   function amplia(b) {
     const W = palco.clientWidth, H = palco.clientHeight, trad = Tradutor.tem, k = Math.min((W - 24) / b.w, (H - (trad ? 130 : 60)) / b.h, 5 * W / pg.cv.width); b.cv.style.width = b.w * k + 'px'; b.cv.style.height = b.h * k + 'px';
     $('fala').replaceChildren(b.cv); $('fala').hidden = false;
@@ -487,12 +536,14 @@
   // ---- Busca no celular (app Android) ----
   if (Nativo) {
     let antes = '';
+    // "01.cbz" na pasta Akira aparece como "Akira 01"
+    const nomeia = i => { const t = Capas.limpa(i.titulo), s = !i.pdf && /^\d+$/.test(t) && Capas.serie(t, i.pasta); return s ? `${s.nome} ${t}` : t; };
     $('busca').hidden = $('credito').hidden = false;
     $('permite').onclick = () => Nativo.pedeAcesso();
     window.ZumApp = {
       anda,
       apps: pintaApps, voltou() { paz(); setTimeout(paz, 900); }, // o Android demora um instante para gravar a permissão
-      volta() { if ($('paz').open) $('paz').close(); else if ($('ficha').open) $('ficha').close(); else if ($('temas').open) $('temas').close(); else if ($('menu').open) $('menu').close(); else if (!$('leitor').hidden && !$('fala').hidden) $('fala').hidden = true; else if (editando) edita(false); else if (!$('leitor').hidden) fecha(); else return false; return true; },
+      volta() { if ($('paz').open) $('paz').close(); else if ($('ficha').open) $('ficha').close(); else if ($('serie').open) $('serie').close(); else if ($('temas').open) $('temas').close(); else if ($('menu').open) $('menu').close(); else if (!$('leitor').hidden && !$('fala').hidden) $('fala').hidden = true; else if (editando) edita(false); else if (!$('leitor').hidden) fecha(); else return false; return true; },
       achou(r) {
         $('permite').hidden = r.acesso; $('hacao').classList.toggle('pri', r.acesso); $('busca').classList.toggle('so', r.acesso); $('importar').hidden = r.acesso;
         const p = r.itens.filter(i => i.pdf).length, ep = r.itens.filter(i => i.epub).length, q = r.itens.length - p - ep, pl = (n, a, b) => `${n} ${n === 1 ? a : b}`;
@@ -500,7 +551,7 @@
           : r.erro ? 'A busca falhou. Saia do app e volte para tentar de novo.'
           : (r.itens.length ? `Achei ${[q && pl(q, 'quadrinho', 'quadrinhos'), ep && pl(ep, 'livro', 'livros'), p && pl(p, 'PDF', 'PDFs')].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' e $1')} neste celular.` : 'Não achei nenhum CBZ, CBR, PDF ou EPUB. Baixe um e volte aqui: ele aparece sozinho.') + (r.fora.ruins ? ` ${pl(r.fora.ruins, 'arquivo está danificado ou com senha', 'arquivos estão danificados ou com senha')}.` : '');
         const agora = JSON.stringify(r.itens.map(i => i.id).sort()); if (agora === antes) return; antes = agora;
-        const novos = r.itens.sort((a, b) => natural.compare(a.titulo, b.titulo)).map(i => ({ ...i, arq: i.titulo, titulo: Capas.limpa(i.titulo), tipo: i.pdf ? 'PDF' : i.epub ? 'EPUB' : 'Quadrinho', rtl: false, achado: true, capa: 'capa/' + i.id + (estado.dados[i.id]?.v ? '?v=' + estado.dados[i.id].v : ''), async pega(k) { if (i.epub) { const x = await fetch('capa/' + i.id); return x.ok ? emTela(await x.blob()) : capaTexto(i.titulo); } const x = await fetch(`pag/${i.id}/${k}`); if (!x.ok) throw Error('página'); return emTela(await x.blob()); } }));
+        const novos = r.itens.sort((a, b) => natural.compare(a.titulo, b.titulo)).map(i => ({ ...i, arq: i.titulo, titulo: nomeia(i), tipo: i.pdf ? 'PDF' : i.epub ? 'EPUB' : 'Quadrinho', rtl: false, achado: true, capa: 'capa/' + i.id + (estado.dados[i.id]?.v ? '?v=' + estado.dados[i.id].v : ''), async pega(k) { if (i.epub) { const x = await fetch('capa/' + i.id); return x.ok ? emTela(await x.blob()) : capaTexto(i.titulo); } const x = await fetch(`pag/${i.id}/${k}`); if (!x.ok) throw Error('página'); return emTela(await x.blob()); } }));
         livros = [...novos, ...livros.filter(l => !l.achado)]; if (!$('estante').hidden) estante(); ronda();
       },
     };

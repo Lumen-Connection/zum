@@ -4,5 +4,9 @@ Componentes usados na tradução de balões
 - Transformers.js 4.4.0 (Hugging Face): Apache 2.0
 - ONNX Runtime Web 1.31.1 (Microsoft): MIT
 - Modelo OPUS-MT en-ROMANCE (Helsinki-NLP), versão ONNX de Xenova: Apache 2.0
+- Idiomas opcionais, baixados só quando a pessoa pede:
+  - Modelos OPUS-MT ROMANCE-en, de-en e ja-en (Helsinki-NLP), versão ONNX de Xenova: Apache 2.0
+  - Modelos de leitura spa, fra, ita e deu (tessdata_fast): Apache 2.0
+  - manga-ocr (Maciej Budyś), versão ONNX de onnx-community: Apache 2.0
 - Fonte Comic Neue: SIL Open Font License 1.1 (texto em licenca-comic-neue.txt)
 - tesseract-worker.min.js tem uma mudança nossa: na inicialização, o idioma usa o nome (code), e não os dados (data).
