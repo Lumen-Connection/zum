@@ -38,7 +38,7 @@ No mesmo celular simulado, com páginas de 1988 × 3056 e 30 toques, um por segu
 | | Imagens atrasadas | Travadas de 45 ms ou mais | Memória lendo |
 |---|---|---|---|
 | 0.8, só a página era nativa | 4% | 2 | cerca de 300 MB |
-| 0.9, tudo nativo | 2% | 0 | de 80 a 110 MB |
+| 0.1.0 (antes 0.9), tudo nativo | 2% | 0 | de 80 a 110 MB |
 
 Traduzir custa caro enquanto dura: de 680 a 900 MB a mais, devolvidos ao fechar a leitura. Falta medir em celulares de verdade.
 

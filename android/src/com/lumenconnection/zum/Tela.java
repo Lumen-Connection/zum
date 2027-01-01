@@ -132,7 +132,7 @@ public class Tela extends Activity {
   private void confere(List<File> novos, String erro) {
     busca(() -> {
       String er = erro; Obra so = null; int bons = 0;
-      for (File f : novos) { Obra a = null; try { String id = Acervo.id(f); for (Obra o : obras) if (o.id.equals(id)) a = o; } catch (Exception e) { } if (a == null) { f.delete(); er = "Não consegui abrir “" + f.getName() + "”. Ele pode estar danificado ou com senha."; } else { so = a; bons++; } }
+      for (File f : novos) { Obra a = null; try { String id = acervo.id(f); for (Obra o : obras) if (o.id.equals(id)) a = o; if (a != null && !acervo.naEstante(id, f)) f.delete(); } catch (Exception e) { } if (a == null) { f.delete(); er = "Não consegui abrir “" + f.getName() + "”. Ele pode estar danificado ou com senha."; } else { so = a; bons++; } }
       estante.recado(er != null ? er : Estante.PADRAO); if (bons == 1 && er == null) abre(so);
     });
   }

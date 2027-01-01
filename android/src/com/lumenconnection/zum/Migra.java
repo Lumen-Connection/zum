@@ -48,7 +48,7 @@ class Migra {
     @JavascriptInterface public void pedaco(String b64) throws IOException { mao.post(Migra.this::vivo); saida.write(Base64.decode(b64, Base64.DEFAULT)); }
     @JavascriptInterface public void termina(boolean ok) {
       fecha(); if (!ok || parte == null) { tudo = false; return; }
-      try { File f = t.acervo.livre(titulo, "cbz"); if (!parte.renameTo(f)) throw new IOException("guardar"); String[] x = {de, Acervo.id(f)}; mao.post(() -> trocas.add(x)); } catch (Exception e) { tudo = false; android.util.Log.w("Zum", "mudanca", e); }
+      try { File f = t.acervo.livre(titulo, "cbz"); if (!parte.renameTo(f)) throw new IOException("guardar"); String[] x = {de, t.acervo.id(f)}; mao.post(() -> trocas.add(x)); } catch (Exception e) { tudo = false; android.util.Log.w("Zum", "mudanca", e); }
     }
     @JavascriptInterface public void fim(boolean ok) { mao.post(() -> acaba(ok)); }
   }

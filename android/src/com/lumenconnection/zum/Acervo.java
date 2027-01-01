@@ -28,6 +28,7 @@ class Acervo {
   private static final Pattern IMG = Pattern.compile("(?i).+\\.(jpe?g|png|webp|gif|bmp|avif)$");
   private final Context ctx;
   private final SharedPreferences conta;
+  private final Digitais digitais;
   private final Map<String, Item> itens = new ConcurrentHashMap<>();
   private final ExecutorService fila = Executors.newSingleThreadExecutor();
   private final Object trava = new Object();
@@ -35,7 +36,9 @@ class Acervo {
   // Último arquivo aberto, para não reabrir a cada página.
   private String aberto; private ZipFile zip; private List<ZipEntry> paginas; private PdfRenderer pdf; private File[] soltas;
 
-  Acervo(Context c) { ctx = c; conta = c.getSharedPreferences("contagem", 0); }
+  Acervo(Context c) { ctx = c; conta = c.getSharedPreferences("contagem", 0);
+    SharedPreferences d = c.getSharedPreferences("digitais", 0); digitais = new Digitais(k -> d.getString(k, null), (k, v) -> d.edit().putString(k, v).apply(), conta::contains);
+  }
 
   // ---- Exemplos que vêm no app ----
   private static final String[][] EXEMPLOS = {{"farol", "O último farol", "HQ"}, {"entrega", "Entrega às três", "Mangá"}, {"lighthouse", "The Last Lighthouse", "HQ em inglês"}};
@@ -48,10 +51,12 @@ class Acervo {
 
   // ---- Arquivos que a pessoa trouxe um a um: viram cópia na pasta do app ----
   File meus() { File d = new File(ctx.getFilesDir(), "meus"); d.mkdirs(); return d; }
-  void apagaMeu(String id) { Item it = itens.get(id); if (it != null && it.f.getParentFile().equals(meus())) { synchronized (trava) { if (id.equals(aberto)) fecha(); } it.f.delete(); tiraCapa(id); } }
+  void apagaMeu(String id) { Item it = itens.get(id); if (it != null && it.f.getParentFile().equals(meus())) { synchronized (trava) { if (id.equals(aberto)) fecha(); } File[] fs = meus().listFiles(); if (fs != null) for (File f : fs) try { if (!f.getName().startsWith(".") && id(f).equals(id)) f.delete(); } catch (Exception e) { } it.f.delete(); tiraCapa(id); } }
   /** Nome ainda não usado na pasta do app. */
   File livre(String titulo, String ext) { String n = titulo.replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", " ").trim().replaceAll("^\\.+", ""); if (n.isEmpty()) n = "Sem nome"; if (n.length() > 100) n = n.substring(0, 100).trim(); File f = new File(meus(), n + "." + ext); for (int i = 2; f.exists(); i++) f = new File(meus(), n + " (" + i + ")." + ext); return f; }
-  static String id(File f) throws Exception { return resumo(f.getName() + "|" + f.length()); }
+  String id(File f) throws Exception { return digitais.id(f); }
+  /** Este arquivo é o que aparece na estante, e não uma cópia igual a outro que já estava lá? */
+  boolean naEstante(String id, File f) { Item it = itens.get(id); return it != null && it.f.equals(f); }
 
   /** A extensão certa para um arquivo recém-chegado, ou nulo se não é nada que o Zum abra. */
   static String ext(File f, String nome) {
@@ -96,8 +101,8 @@ class Acervo {
           if (f.isDirectory()) { String p = f.getPath(); if (!p.endsWith("/Android/data") && !p.endsWith("/Android/obb")) pilha.push(f); continue; }
           int pt = nome.lastIndexOf('.'); String ext = pt < 0 ? "" : nome.substring(pt + 1).toLowerCase(Locale.ROOT);
           if (!ext.equals("cbz") && !ext.equals("cbr") && !ext.equals("rar") && !ext.equals("zip") && !ext.equals("pdf") && !ext.equals("epub")) continue;
-          // Nome e tamanho identificam: cópias iguais aparecem uma vez, e mover de pasta não perde o progresso.
-          String id = resumo(nome + "|" + f.length());
+          // Cópias iguais aparecem uma vez, e mover de pasta ou mudar o nome não perde o progresso.
+          String id = id(f);
           if (!vistos.add(id)) continue;
           String tipo = assina(f); if (ext.equals("epub")) tipo = tipo.equals("zip") ? "epub" : "";
           boolean comum = ext.equals("zip") || ext.equals("rar");
@@ -141,11 +146,6 @@ class Acervo {
         return comum && (n < 3 || n < total * .8) ? 0 : n;
       }
     } catch (Exception | OutOfMemoryError | LinkageError e) { return 0; }
-  }
-  private static String resumo(String s) throws Exception {
-    StringBuilder o = new StringBuilder("c"); byte[] h = MessageDigest.getInstance("SHA-256").digest(s.getBytes(StandardCharsets.UTF_8));
-    for (int i = 0; i < 8; i++) o.append(String.format("%02x", h[i]));
-    return o.toString();
   }
 
   // ---- Abrir ----
