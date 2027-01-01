@@ -11,7 +11,7 @@ Leitor de HQ, mangá e livro para Android, feito para ninguém precisar dar zoom
 - **Um quadro por vez.** A página é dividida em quadros e cada um ocupa a tela. Quadros largos aparecem em partes, com a letra maior.
 - **Balão ampliado.** Toque numa fala para ler em letra grande. Falas em inglês podem ser traduzidas para o português, sem internet. Espanhol, francês, italiano, alemão e japonês são pacotes que você baixa se quiser.
 - **Livro com letra grande.** PDF e EPUB viram texto corrido, no tamanho que você escolher.
-- **Acha seus arquivos sozinho.** CBZ, CBR, PDF e EPUB do celular aparecem na estante.
+- **Acha seus arquivos sozinho.** CBZ, CBR, PDF e EPUB do celular aparecem na estante. PDF que não parece HQ, mangá nem livro fica à parte, em "Outros PDFs".
 - **Séries.** Volumes da mesma coleção ficam empilhados, e o fim de um leva ao próximo.
 - **Leitura sem interrupção.** Ao abrir uma HQ, os avisos ficam quietos. Dá para deixar passar só o essencial, escolher os apps ou calar tudo, inclusive ligações. Ao fechar, tudo volta ao normal.
 - **Doze temas em vidro.** O padrão usa as cores do que você está lendo.
@@ -25,6 +25,7 @@ Leitor de HQ, mangá e livro para Android, feito para ninguém precisar dar zoom
 Nenhum arquivo sai do celular. Não há conta nem rastreamento.
 
 - **Busca de capas:** só depois que você liga. Vai apenas o nome do arquivo, para Open Library, AniList e Wikipédia.
+- **Versão nova:** uma vez por dia o app pergunta ao GitHub se saiu outra, sem enviar nada seu. Só baixa quando você toca em Atualizar, e dá para desligar em Ajustes.
 - **Pacotes de idioma:** só quando você toca em Baixar. Vêm de huggingface.co e raw.githubusercontent.com, e nada do seu quadrinho é enviado.
 - **Não perturbe:** usado nos modos "Só o essencial" e "Silêncio total".
 - **Acesso a notificações:** usado só no modo "Eu escolho". O app vê de qual aplicativo o aviso veio e o adia. O título e o texto não são lidos ([Avisos.java](android/src/com/lumenconnection/zum/Avisos.java)).

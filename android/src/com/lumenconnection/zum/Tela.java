@@ -32,14 +32,14 @@ import org.json.JSONObject;
 
 /** A única tela do app. De baixo para cima: a página do quadrinho, os botões da leitura, a estante e os painéis. */
 public class Tela extends Activity {
-  Estado estado; Acervo acervo; Motor motor; Silencio silencio; Miniaturas minis; Capas capas; Traducao traducao; Pacotes pacotes; Ajustes ajustes;
+  Estado estado; Acervo acervo; Motor motor; Silencio silencio; Miniaturas minis; Capas capas; Traducao traducao; Pacotes pacotes; Ajustes ajustes; Filtro filtro; Versao versao;
   Temas.Cores cores; FrameLayout raiz; Folha folha; Leitor leitor; Estante estante; private FrameLayout sobre;
   List<Obra> obras = Acervo.exemplos(); private final List<Painel> paineis = new ArrayList<>(); private boolean naTela, jaVolta; private String colorindo = ""; private int larg;
   // Uma fila para abrir páginas e outra para o que não pode esperar por elas.
   private final ExecutorService fila = Executors.newSingleThreadExecutor(), rapida = Executors.newSingleThreadExecutor();
 
   @Override protected void onCreate(Bundle b) {
-    super.onCreate(b); estado = new Estado(this); acervo = new Acervo(this); motor = new Motor(acervo); minis = new Miniaturas(this, acervo, estado); capas = new Capas(this); traducao = new Traducao(this); pacotes = new Pacotes(new File(getFilesDir(), "pacotes")); ajustes = new Ajustes(this);
+    super.onCreate(b); estado = new Estado(this); acervo = new Acervo(this); motor = new Motor(acervo); minis = new Miniaturas(this, acervo, estado); capas = new Capas(this); traducao = new Traducao(this); pacotes = new Pacotes(new File(getFilesDir(), "pacotes")); ajustes = new Ajustes(this); filtro = new Filtro(this); versao = new Versao(this);
     silencio = new Silencio(this); silencio.desliga(); Thread.UncaughtExceptionHandler antes = Thread.getDefaultUncaughtExceptionHandler(); Thread.setDefaultUncaughtExceptionHandler((th, e) -> { try { silencio.desliga(); } catch (Throwable x) { } antes.uncaughtException(th, e); });
     cores = Temas.usa(estado); raiz = new FrameLayout(this); setContentView(raiz); raiz.addView(folha = new Folha(this)); raiz.addView(leitor = new Leitor(this)); raiz.addView(estante = new Estante(this)); raiz.addView(sobre = new FrameLayout(this)); pinta(); estante.refaz(); ajustes.mandaPaz();
     larg = largura(); raiz.addOnLayoutChangeListener((v, l, t, r, x, a, c, d, e) -> { if (r - l != larg && r > l) { larg = r - l; raiz.post(this::mudou); } }); Migra.seFalta(this);
@@ -99,7 +99,7 @@ public class Tela extends Activity {
   void busca() { busca(null); }
   private void busca(Runnable fim) {
     acervo.busca(temAcesso(), r -> runOnUiThread(() -> {
-      if (isDestroyed()) return; if (!r.erro) { List<Obra> n = new ArrayList<>(r.obras); n.addAll(Acervo.exemplos()); obras = n; } estante.achou(r); if (fim != null) fim.run(); capas.ronda();
+      if (isDestroyed()) return; if (!r.erro) { List<Obra> n = new ArrayList<>(r.obras); n.addAll(Acervo.exemplos()); obras = n; filtro.ronda(); } estante.achou(r); if (fim != null) fim.run(); capas.ronda();
     }));
   }
   void pedeAcesso() {
@@ -143,9 +143,9 @@ public class Tela extends Activity {
   // Foi só dar uma permissão ou escolher um arquivo: ainda não saiu do app.
   @Override public void startActivityForResult(Intent i, int c, Bundle b) { jaVolta = true; super.startActivityForResult(i, c, b); }
   // Ao voltar para o app, procura de novo: pega downloads novos e a permissão recém-dada.
-  @Override protected void onResume() { super.onResume(); jaVolta = false; busca(); ajustes.voltou(); raiz.postDelayed(ajustes::voltou, 900); } // o Android demora um instante para gravar a permissão
+  @Override protected void onResume() { super.onResume(); jaVolta = false; busca(); versao.voltou(); ajustes.voltou(); raiz.postDelayed(ajustes::voltou, 900); } // o Android demora um instante para gravar a permissão
   @Override protected void onPause() { super.onPause(); estado.gravaJa(); }
-  @Override protected void onDestroy() { traducao.solta(); folha.fecha(); fila.shutdown(); rapida.shutdown(); super.onDestroy(); }
+  @Override protected void onDestroy() { versao.fecha(); filtro.fecha(); traducao.solta(); folha.fecha(); fila.shutdown(); rapida.shutdown(); super.onDestroy(); }
   @Override public void onRequestPermissionsResult(int c, String[] p, int[] r) { busca(); }
   @Override public void onTrimMemory(int n) { super.onTrimMemory(n); if (n >= TRIM_MEMORY_UI_HIDDEN) minis.solta(); }
 

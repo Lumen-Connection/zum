@@ -44,6 +44,8 @@ class Ajustes {
       rotulo(q, "Ícone do app"); int ic = Icones.atual(t); LinearLayout l = new LinearLayout(t); l.setGravity(Gravity.CENTER_VERTICAL); l.setPadding(p.px(12), p.px(10), p.px(18), p.px(10)); l.setBackground(p.toca(Pecas.forma(p.k.toque, p.px(20)), p.px(20))); ImageView im = new ImageView(t); im.setImageResource(Icones.DESENHO[ic]); l.addView(im, p.px(48), p.px(48)); TextView tx = p.texto(Icones.LISTA[ic][1], 16, 600, p.k.ink); LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, -2, 1); tl.leftMargin = p.px(14); l.addView(tx, tl); l.addView(p.texto("Trocar", 14, 600, p.k.ink2)); l.setContentDescription("Ícone do app: " + Icones.LISTA[ic][1] + ". Trocar"); l.setOnClickListener(v -> icones(q)); q.corpo.addView(l);
       rotulo(q, "Vidro"); q.corpo.addView(p.chave(e.n("vidro", 0), v -> { e.poe("vidro", v); t.mudou(); }, new Object[]{"Transparente", 0}, new Object[]{"Sólido, mais leve", 1}));
       rotulo(q, "Capas e autores pela internet"); q.corpo.addView(p.chave(e.n("net", 0), v -> t.capas.liga(v == 1), new Object[]{"Desligado", 0}, new Object[]{"Ligado", 1})); nota(q, "Envia só o nome do arquivo de HQ ou EPUB para Open Library, AniList e Wikipédia. O arquivo não sai do celular.");
+      rotulo(q, "Versão nova do Zum"); q.corpo.addView(p.chave(e.n("versao", 1), v -> { e.poe("versao", v); t.estante.refaz(); }, new Object[]{"Avisar", 1}, new Object[]{"Não avisar", 0})); nota(q, "Você usa a " + t.versao.minha + ". Uma vez por dia o Zum pergunta ao GitHub se saiu outra. Nada seu é enviado, e só baixa se você mandar.");
+      Button ver = p.botao("Procurar agora", false); ver.setOnClickListener(v -> { ver.setText("Procurando..."); Pecas.liga(ver, false); t.versao.procura(m -> { ver.setText(m); Pecas.liga(ver, true); }); }); q.corpo.addView(ver, p.larg(8, 0));
       rotulo(q, "Leitura"); vai(q, avisos(), this::paz); vai(q, "Idiomas da tradução", this::idiomas); pronto(q, "Pronto");
     });
   }
@@ -166,6 +168,7 @@ class Ajustes {
         }, "ficha").start();
       });
       if (d != null && d.has("img")) vai(q, "Voltar à capa original", () -> { t.acervo.tiraCapa(o.id); JSONObject n = new JSONObject(); Estado.poe(n, "fixo", 1); Estado.poe(n, "v", Long.toString(System.currentTimeMillis(), 36)); t.capas.mudou(o, n); q.refaz(); });
+      if (o.pdf) { boolean le = t.filtro.leitura(o); vai(q, le ? "Não é leitura, pôr em outros PDFs" : "É leitura, pôr na estante", () -> { t.estado.leitura(o.id, !le); q.fecha(); }); }
       vai(q, "Esconder da estante", () -> { t.estado.esconde(o.id); q.fecha(); });
       if (o.meu) { Button r = p.botao("Remover do Zum", false); r.setOnClickListener(v -> { if (!"Apagar a cópia do Zum?".contentEquals(r.getText())) { r.setText("Apagar a cópia do Zum?"); return; } t.acervo.apagaMeu(o.id); t.estado.esquece(o.id); q.fecha(); t.busca(); }); q.corpo.addView(r, p.larg(8, 0)); } pronto(q, "Pronto");
     });

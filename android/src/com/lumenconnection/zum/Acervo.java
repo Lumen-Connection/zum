@@ -234,6 +234,8 @@ class Acervo {
     }
     return m.getConfig() == Bitmap.Config.ARGB_8888 ? m : m.copy(Bitmap.Config.ARGB_8888, false);
   }
+  /** O PDF aberto à parte, para o filtro não mexer na página que está sendo lida. Quem pede fecha. */
+  PdfRenderer pdf(String id) throws IOException { Item it = itens.get(id); if (it == null || !it.pdf) throw new FileNotFoundException(id); return abrePdf(it.f); }
   /** O EPUB aberto, para ler o capítulo e as imagens dele. Quem pede fecha. */
   ZipFile epub(String id) throws IOException { Item it = itens.get(id); if (it == null || it.epub == null) throw new FileNotFoundException(id); return abreZip(it.f); }
   String lingua(String id) { Item it = itens.get(id); return it == null || it.epub == null ? null : it.epub.lingua; }
@@ -283,7 +285,7 @@ class Acervo {
     File d = new File(ctx.getCacheDir(), "capa-cbr"); apaga(d); d.mkdirs();
     try { String[] n = Cbr.nomes(it.f); int i = ordem(n).get(0); boolean[] q = new boolean[n.length]; q[i] = true; Cbr.tira(it.f, d, q); return java.nio.file.Files.readAllBytes(new File(d, String.valueOf(i)).toPath()); } finally { apaga(d); }
   }
-  private static Bitmap desenha(PdfRenderer p, int i, int lado) {
+  static Bitmap desenha(PdfRenderer p, int i, int lado) {
     try (PdfRenderer.Page g = p.openPage(i)) {
       float k = (float) lado / Math.max(g.getWidth(), g.getHeight());
       Bitmap b = Bitmap.createBitmap(Math.max(1, Math.round(g.getWidth() * k)), Math.max(1, Math.round(g.getHeight() * k)), Bitmap.Config.ARGB_8888);

@@ -30,6 +30,9 @@ class Motor {
       if (figuras) cor = b; else b.recycle(); // página só de texto não precisa das cores: um quarto da memória
     }
   }
+  /** Para o filtro: a página parece de livro? Quantos quadros tem? */
+  static boolean deTexto(Bitmap b) { return texto(b)[0] == 1; }
+  static int quantos(Bitmap b) { return quadros(b).length / 4; }
   static class Pagina { final Bitmap mapa; final float[] quadros; Pagina(Bitmap b) { mapa = b; quadros = Motor.quadros(b); } }
 
   private final Acervo acervo;

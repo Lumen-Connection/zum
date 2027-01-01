@@ -13,12 +13,15 @@ import java.util.*;
 
 /** A estante: a leitura atual em destaque e, embaixo, as capas em grade. Só existem na memória as linhas que estão à vista. */
 class Estante extends FrameLayout {
-  private static final int HEROI = 0, BUSCA = 1, TITULO = 2, LINHA = 3, FIM = 4, OCULTOS = 5, IMPORTA = 6, CREDITO = 7;
-  private static class Linha { final int tipo; String texto; Object[] cartas; Linha(int t) { tipo = t; } Linha(int t, String s) { tipo = t; texto = s; } }
+  private static final int HEROI = 0, BUSCA = 1, TITULO = 2, LINHA = 3, FIM = 4, OCULTOS = 5, IMPORTA = 6, CREDITO = 7, PAGINAS = 8, OUTROS = 9, NOVA = 10;
+  private static final int FILEIRAS = 5;
+  private static class Linha { final int tipo; String texto; Object[] cartas; int pag, de; Linha(int t) { tipo = t; } Linha(int t, String s) { tipo = t; texto = s; } }
 
   private final Tela t; final Vidro.Atras atras; private final View luz; private final ListView lista; private final Button abre; private final LinearLayout mini; private final Linhas linhas = new Linhas();
   private List<Linha> ls = new ArrayList<>(); private Pecas p; private int colunas = 2;
   private Acervo.Achados r; private String recado = PADRAO; Obra alvo; private Bitmap cena; private float forma = 1.1f; private String cenaDe = "";
+  /** Em que página está cada grupo. Vale até fechar o app. */
+  private final Map<String, Integer> paginas = new HashMap<>(); private boolean verOutros; private TextView baixando;
   static final String PADRAO = "Escolha um CBZ, CBR, PDF ou EPUB, ou várias imagens. O Zum guarda uma cópia só neste aparelho.";
 
   Estante(Tela t) {
@@ -61,17 +64,25 @@ class Estante extends FrameLayout {
     if (novo == null) for (Obra o : todas) if (!o.exemplo && !o.pdf && !e.oculto(o.id)) { novo = o; break; }
     if (novo == null) for (Obra o : todas) if (o.exemplo) { novo = o; break; } // só os exemplos
     alvo = novo; int util = Math.min(t.largura(), p.px(1080)) - p.px(56); colunas = Math.max(2, (util + p.px(12)) / p.px(152));
-    List<Linha> n = new ArrayList<>(); n.add(new Linha(HEROI)); n.add(new Linha(BUSCA));
-    List<Obra> hqs = new ArrayList<>(), epubs = new ArrayList<>(), pdfs = new ArrayList<>(), ex = new ArrayList<>(); int ocultos = 0;
-    for (Obra o : todas) { if (e.oculto(o.id)) { ocultos++; continue; } (o.exemplo ? ex : o.pdf ? pdfs : o.epub ? epubs : hqs).add(o); }
+    List<Linha> n = new ArrayList<>(); n.add(new Linha(HEROI)); if (t.versao.mostra()) n.add(new Linha(NOVA)); n.add(new Linha(BUSCA));
+    List<Obra> hqs = new ArrayList<>(), livros = new ArrayList<>(), outros = new ArrayList<>(), ex = new ArrayList<>(); int ocultos = 0;
+    for (Obra o : todas) { if (e.oculto(o.id)) { ocultos++; continue; } (o.exemplo ? ex : !t.filtro.leitura(o) ? outros : t.filtro.quadrinho(o) ? hqs : livros).add(o); }
     Map<Obra, Series.Serie> pilha = new HashMap<>(); for (Series.Serie s : ss) for (Obra o : s.ls) pilha.put(o, s);
-    grupo(n, "Seus quadrinhos", hqs, pilha); grupo(n, "Seus livros", epubs, pilha); grupo(n, "Seus PDFs", pdfs, pilha); grupo(n, "Exemplos", ex, pilha); n.add(new Linha(FIM));
+    grupo(n, "Seus quadrinhos", hqs, pilha); grupo(n, "Seus livros", livros, pilha); if (verOutros) grupo(n, "Outros PDFs", outros, pilha); grupo(n, "Exemplos", ex, pilha); n.add(new Linha(FIM));
+    if (!outros.isEmpty()) n.add(new Linha(OUTROS, verOutros ? "Esconder outros PDFs" : outros.size() == 1 ? "Ver 1 outro PDF" : "Ver " + outros.size() + " outros PDFs"));
     if (ocultos > 0) n.add(new Linha(OCULTOS, ocultos == 1 ? "Mostrar 1 escondido" : "Mostrar " + ocultos + " escondidos")); if (r != null && !r.acesso) n.add(new Linha(IMPORTA)); n.add(new Linha(CREDITO)); ls = n; linhas.notifyDataSetChanged(); montaMini(); pedeCena();
   }
   private void grupo(List<Linha> n, String nome, List<Obra> os, Map<Obra, Series.Serie> pilha) {
     if (os.isEmpty()) return; Linha h = new Linha(TITULO, nome); h.cartas = ls(n) ? null : new Object[0]; n.add(h); Set<Object> cs = new LinkedHashSet<>(); for (Obra o : os) { Series.Serie s = pilha.get(o); cs.add(s == null ? o : s); } Object[] a = cs.toArray();
-    for (int i = 0; i < a.length; i += colunas) { Linha l = new Linha(LINHA); l.cartas = Arrays.copyOfRange(a, i, i + colunas); n.add(l); }
+    int cabem = FILEIRAS * colunas, de = (a.length + cabem - 1) / cabem, pag = Math.min(paginas.getOrDefault(nome, 0), de - 1), fim = Math.min(a.length, (pag + 1) * cabem);
+    for (int i = pag * cabem; i < fim; i += colunas) { Linha l = new Linha(LINHA); l.cartas = Arrays.copyOf(Arrays.copyOfRange(a, i, Math.min(fim, i + colunas)), colunas); n.add(l); }
+    if (de > 1) { Linha l = new Linha(PAGINAS, nome); l.pag = pag; l.de = de; n.add(l); }
   }
+  /** Troca a página do grupo e volta ao título dele. */
+  private void vira(String nome, int pag) { paginas.put(nome, pag); refaz(); topo(nome); }
+  /** Só troca o texto: refazer a linha a cada passo perderia o toque em "Parar". */
+  void baixou() { if (baixando != null) baixando.setText("Baixando: " + t.versao.pct + "%"); }
+  private void topo(String nome) { for (int i = 0; i < ls.size(); i++) if (ls.get(i).tipo == TITULO && nome.equals(ls.get(i).texto)) { lista.setSelectionFromTop(i, p.px(12)); return; } }
   /** Já houve um grupo antes deste? O primeiro arredonda a folha em cima. */
   private static boolean ls(List<Linha> n) { for (Linha l : n) if (l.tipo == TITULO) return true; return false; }
 
@@ -119,9 +130,9 @@ class Estante extends FrameLayout {
   }
   private String achados() {
     if (r == null) return "Procurando quadrinhos e livros no celular..."; if (!r.acesso) return "Permita o acesso aos arquivos e o Zum acha sozinho os quadrinhos, PDFs e EPUBs do celular. Nenhum arquivo sai do aparelho.";
-    if (r.erro) return "A busca falhou. Saia do app e volte para tentar de novo."; int q = 0, l = 0, d = 0; for (Obra o : r.obras) if (o.pdf) d++; else if (o.epub) l++; else q++;
-    List<String> x = new ArrayList<>(); if (q > 0) x.add(q + (q == 1 ? " quadrinho" : " quadrinhos")); if (l > 0) x.add(l + (l == 1 ? " livro" : " livros")); if (d > 0) x.add(d + (d == 1 ? " PDF" : " PDFs"));
-    String s = x.isEmpty() ? "Não achei nenhum CBZ, CBR, PDF ou EPUB. Baixe um e volte aqui: ele aparece sozinho." : "Achei " + (x.size() == 1 ? x.get(0) : String.join(", ", x.subList(0, x.size() - 1)) + " e " + x.get(x.size() - 1)) + " neste celular.";
+    if (r.erro) return "A busca falhou. Saia do app e volte para tentar de novo."; int q = 0, l = 0, d = 0; for (Obra o : r.obras) if (!t.filtro.leitura(o)) d++; else if (t.filtro.quadrinho(o)) q++; else l++;
+    List<String> x = new ArrayList<>(); if (q > 0) x.add(q + (q == 1 ? " quadrinho" : " quadrinhos")); if (l > 0) x.add(l + (l == 1 ? " livro" : " livros")); int f = t.filtro.faltam; if (d > 0 && f == 0) x.add(d + (d == 1 ? " outro PDF" : " outros PDFs"));
+    String s = x.isEmpty() && f > 0 ? "" : x.isEmpty() ? "Não achei nenhum CBZ, CBR, PDF ou EPUB. Baixe um e volte aqui: ele aparece sozinho." : "Achei " + (x.size() == 1 ? x.get(0) : String.join(", ", x.subList(0, x.size() - 1)) + " e " + x.get(x.size() - 1)) + " neste celular."; if (f > 0) s = (s + " Separando os PDFs que são leitura: " + (f == 1 ? "falta 1." : "faltam " + f + ".")).trim();
     return s + (r.ruins == 0 ? "" : r.ruins == 1 ? " 1 arquivo está danificado ou com senha." : " " + r.ruins + " arquivos estão danificados ou com senha.");
   }
 
@@ -152,7 +163,7 @@ class Estante extends FrameLayout {
     @Override public long getItemId(int i) { return i; }
     @Override public boolean isEnabled(int i) { return false; }
     @Override public boolean areAllItemsEnabled() { return false; }
-    @Override public int getViewTypeCount() { return 8; }
+    @Override public int getViewTypeCount() { return 11; }
     @Override public int getItemViewType(int i) { return ls.get(i).tipo; }
     /** A folha translúcida que segura a grade, cortada em linhas. */
     private View naFolha(View v, int raioCima, int raioBaixo, int cima, int baixo) {
@@ -169,6 +180,18 @@ class Estante extends FrameLayout {
           TextView s = p.texto(achados(), r != null && r.acesso ? 14 : 16, 400, r != null && r.acesso ? p.k.ink2 : p.k.ink); s.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE); if (r == null || r.acesso) { int f = p.px(20) + Math.max(0, (t.largura() - p.px(1080)) / 2); s.setPadding(f, 0, f, p.px(16)); return s; }
           Button b = p.botao("Permitir busca", true); b.setOnClickListener(x -> t.pedeAcesso()); LinearLayout c = p.pilha(s); c.addView(b, p.larg(16, 0)); View f = naFolha(c, 28, 28, 20, 20); f.setPadding(0, 0, 0, p.px(12)); return f;
         }
+        case NOVA: {
+          Versao o = t.versao; baixando = null; String m = o.estado == Versao.BAIXANDO ? "Baixando: " + o.pct + "%" : o.estado == Versao.INSTALANDO ? "Abrindo a instalação do Android..." : o.erro != null ? o.erro : "São " + o.mb() + " MB. Sua estante e seu progresso continuam iguais.";
+          TextView s = p.texto(m, 16, 400, p.k.ink); LinearLayout c = p.pilha(p.titulo("Saiu a Zum " + o.nova())); c.addView(s, p.larg(8, 0)); if (o.estado == Versao.BAIXANDO) baixando = s; else s.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);
+          if (o.estado == Versao.BAIXANDO) { Button b = p.botao("Parar", false); b.setOnClickListener(x -> { Pecas.liga(b, false); o.cancela(); }); c.addView(b, p.larg(16, 0)); }
+          else if (o.estado == Versao.PARADA) { Button a = p.botao("Agora não", false), b = p.botao(o.erro == null ? "Atualizar" : "Tentar de novo", true); a.setOnClickListener(x -> o.pula()); b.setOnClickListener(x -> o.atualiza()); c.addView(p.dupla(a, b), p.larg(16, 0)); }
+          View f = naFolha(c, 28, 28, 20, 20); f.setPadding(0, 0, 0, p.px(16)); return f;
+        }
+        case PAGINAS: {
+          Button a = p.botao("Anterior", false), b = p.botao("Próxima", false); Pecas.liga(a, l.pag > 0); Pecas.liga(b, l.pag < l.de - 1); a.setOnClickListener(x -> vira(l.texto, l.pag - 1)); b.setOnClickListener(x -> vira(l.texto, l.pag + 1)); a.setContentDescription("Página anterior de " + l.texto); b.setContentDescription("Próxima página de " + l.texto);
+          TextView s = p.texto((l.pag + 1) + " de " + l.de, 16, 600, p.k.ink); s.setGravity(Gravity.CENTER); s.setContentDescription("Página " + (l.pag + 1) + " de " + l.de); LinearLayout c = new LinearLayout(t); c.setGravity(Gravity.CENTER_VERTICAL); c.addView(a, new LinearLayout.LayoutParams(-2, -2)); c.addView(s, new LinearLayout.LayoutParams(0, -2, 1)); c.addView(b, new LinearLayout.LayoutParams(-2, -2)); return naFolha(c, 0, 0, 0, 20);
+        }
+        case OUTROS: { Button b = p.botao(l.texto, false); b.setOnClickListener(x -> { verOutros = !verOutros; refaz(); if (verOutros) topo("Outros PDFs"); }); FrameLayout f = new FrameLayout(t); f.addView(b, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER)); f.setPadding(0, 0, 0, p.px(12)); return f; }
         case OCULTOS: { Button b = p.botao(l.texto, false); b.setOnClickListener(x -> { t.estado.mostraTudo(); refaz(); }); FrameLayout f = new FrameLayout(t); FrameLayout.LayoutParams q = new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER); f.addView(b, q); f.setPadding(0, 0, 0, p.px(12)); return f; }
         case IMPORTA: { Button b = p.botao("Escolher arquivo", false); b.setOnClickListener(x -> t.escolheArquivo()); TextView s = p.texto(recado, 16, 400, p.k.ink); s.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE); LinearLayout c = p.pilha(p.titulo("Ler um arquivo seu")); c.addView(s, p.larg(12, 0)); c.addView(b, p.larg(16, 0)); return naFolha(c, 28, 28, 20, 20); }
         default: { TextView s = p.texto("CBR lido com UnRAR, de Alexander Roshal.", 14, 400, p.k.ink2); int f = p.px(28) + Math.max(0, (t.largura() - p.px(1080)) / 2); s.setPadding(f, p.px(12), f, 0); return s; }

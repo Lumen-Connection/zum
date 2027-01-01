@@ -5,7 +5,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 
-/** Busca de capas: só com a opção ligada (quem confere é a classe Capas) e só nestes catálogos. A outra saída para a internet é Pacotes. */
+/** Busca de capas: só com a opção ligada (quem confere é a classe Capas) e só nestes catálogos. As outras saídas para a internet são Pacotes e Versao. */
 class Rede {
   static final String[] CASAS = {"openlibrary.org", "archive.org", "anilist.co", "wikipedia.org", "wikimedia.org"};
   static boolean pode(URL u) {

@@ -42,6 +42,9 @@ class Estado {
   int pct(Obra o) { return terminou(o.id) ? 100 : Math.round(ve(o.id).optInt("pag") * 100f / o.n); }
   boolean oculto(String id) { return gaveta("oculto").has(id); }
   void esconde(String id) { poe(gaveta("oculto"), id, 1); salva(); }
+  /** A pessoa disse se este PDF é leitura: 1 é, 0 não é, -1 não disse. */
+  int leitura(String id) { return gaveta("leitura").optInt(id, -1); }
+  void leitura(String id, boolean v) { poe(gaveta("leitura"), id, v ? 1 : 0); salva(); }
   void mostraTudo() { d.remove("oculto"); salva(); }
   /** Capa e autor que vieram da internet. */
   JSONObject dados(String id) { return gaveta("dados").optJSONObject(id); }
