@@ -25,7 +25,7 @@ class Folha extends SurfaceView implements SurfaceHolder.Callback2, Choreographe
   private final float[] de = new float[7], ate = new float[7], ja = new float[7];
   private final RectF palco = new RectF();
   private Bitmap mapa; private int w, h; private long inicio; private boolean viva, marcado, anda;
-  private float graus; private int[] cores = {0xff1b2030, 0xff1b2030}; private float[] onde = {0, 1};
+  private float graus; private int[] cores = {0xff15181e, 0xff15181e}; private float[] onde = {0, 1};
 
   Folha(Context c) {
     super(c); setVisibility(INVISIBLE); getHolder().addCallback(this); linha.start(); mao = new Handler(linha.getLooper());

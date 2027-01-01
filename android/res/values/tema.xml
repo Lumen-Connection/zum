@@ -1,2 +1,2 @@
-<resources><color name="fundo">#1b2030</color><color name="ciano">#27b9e8</color>
-<style name="Tema" parent="@android:style/Theme.Material.NoActionBar"><item name="android:windowBackground">@color/fundo</item><item name="android:statusBarColor">#1b2030</item><item name="android:navigationBarColor">#1b2030</item></style></resources>
+<resources><color name="fundo">#15181e</color>
+<style name="Tema" parent="@android:style/Theme.Material.NoActionBar"><item name="android:windowBackground">@color/fundo</item><item name="android:statusBarColor">#15181e</item><item name="android:navigationBarColor">#15181e</item></style></resources>

@@ -43,7 +43,7 @@ public class Principal extends Activity {
     if (b == null) Thread.setDefaultUncaughtExceptionHandler((th, e) -> { try { silencio.desliga(); } catch (Throwable x) { } antes.uncaughtException(th, e); });
     web = new WebView(this);
     // De baixo para cima: cor do tema, página do quadrinho e botões. A página web é transparente onde a folha aparece.
-    raiz = new FrameLayout(this); raiz.setBackgroundColor(Color.parseColor(getSharedPreferences("tema", 0).getString("cor", "#1b2030")));
+    raiz = new FrameLayout(this); raiz.setBackgroundColor(Color.parseColor(getSharedPreferences("tema", 0).getString("cor", "#15181e")));
     web.setBackgroundColor(Color.TRANSPARENT); raiz.addView(folha = new Folha(this)); raiz.addView(web);
     setContentView(raiz);
     WebSettings s = web.getSettings();

@@ -1,5 +1,7 @@
 # Zum
 
+<img src="docs/icone.png" width="112" alt="Ícone da Zum: um Z em retícula dentro de uma lupa">
+
 Leitor de HQ, mangá e livro para Android, feito para ninguém precisar dar zoom. Um app Lumen Connection.
 
 ![A estante da Zum em seis temas](docs/temas.png)
@@ -11,7 +13,7 @@ Leitor de HQ, mangá e livro para Android, feito para ninguém precisar dar zoom
 - **Livro com letra grande.** PDF e EPUB viram texto corrido, no tamanho que você escolher.
 - **Acha seus arquivos sozinho.** CBZ, CBR, PDF e EPUB do celular aparecem na estante.
 - **Leitura sem interrupção.** Ao abrir uma HQ, os avisos ficam quietos. Dá para deixar passar só o essencial, escolher os apps ou calar tudo, inclusive ligações. Ao fechar, tudo volta ao normal.
-- **Onze temas em vidro.** O padrão usa as cores do que você está lendo.
+- **Doze temas em vidro.** O padrão usa as cores do que você está lendo.
 - **Capas pela internet, se você quiser.** Nasce desligado.
 
 ## Privacidade
@@ -21,6 +23,16 @@ Nenhum arquivo sai do celular. Não há conta nem rastreamento.
 - **Internet:** usada só pela busca de capas, depois que você liga. Vai apenas o nome do arquivo, para Open Library, AniList e Wikipédia.
 - **Não perturbe:** usado nos modos "Só o essencial" e "Silêncio total".
 - **Acesso a notificações:** usado só no modo "Eu escolho". O app vê de qual aplicativo o aviso veio e o adia. O título e o texto não são lidos ([Avisos.java](android/src/com/lumenconnection/zum/Avisos.java)).
+
+## Desempenho
+
+A página do quadrinho não passa pelo navegador embutido. Ela é aberta pelo Android, analisada em Rust e desenhada numa superfície própria da GPU. No mesmo celular simulado, com páginas de 1988 × 3056:
+
+| | Imagens atrasadas ao passar de quadro | Travadas de 45 ms ou mais |
+|---|---|---|
+| 0.7, tudo em HTML | 71% | 124 |
+| 0.8, leitura nativa | 25% | 4 |
+| App nativo mínimo, para comparar | 20% | 11 |
 
 ## Gerar o APK
 
@@ -32,14 +44,17 @@ ANDROID_HOME=D:/caminho/android-sdk bash android/gera.sh
 
 Sai `Zum.apk` na raiz. Só a primeira vez precisa de internet, para baixar a biblioteca Transformers.js. Na primeira vez, o script cria a chave que assina o app em `android/chave/`, fora do repositório. Guarde uma cópia: sem ela, o celular recusa as próximas atualizações.
 
+`android/motor.sh` testa e recompila o motor em Rust. Só precisa rodar se `motor/` mudar, e pede o Rust com os alvos de Android e o NDK.
+
 `android/nativo.sh` recompila o leitor de CBR e só precisa rodar se `nativo/` ou `unrar/` mudar. Ele pede também o NDK.
 
 ## Pastas
 
 | Pasta | O que tem |
 |---|---|
-| `leitor/` | A tela do app, em HTML, CSS e JavaScript puros |
-| `android/src/` | O app Android: estante, arquivos, avisos e busca de capas |
+| `android/motor/` | Motor em Rust: acha os quadros e os balões de cada página |
+| `leitor/` | Estante, ajustes, livros e botões, em HTML, CSS e JavaScript puros |
+| `android/src/` | O app Android: desenho da página pela GPU, arquivos, avisos e busca de capas |
 | `android/traducao/` | Modelos de leitura de texto e de tradução que rodam no celular |
 | `android/unrar/`, `android/nativo/` | Leitura de CBR |
 

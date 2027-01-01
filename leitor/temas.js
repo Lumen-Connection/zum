@@ -2,6 +2,7 @@
 window.Temas = (() => {
   const T = [
     ['capa', 'Da capa'],
+    ['contafios', 'Conta-fios', '#15181e', '#ffd400', 'linear-gradient(#15181e 34%,#15181e00 92%),radial-gradient(circle,#0097d6 0 30%,#0097d600 33%) 0 0/15px 15px,linear-gradient(#15181e,#0b1a44)'],
     ['alvorada', 'Alvorada', '#0d1530', '#f6dfae', 'radial-gradient(170% 62% at 62% 122%,#0d1222 0 70%,#57302c 75%,#f7e7c400 80%),linear-gradient(176deg,#0b1430,#173a86 40%,#5b8bea 62%,#f5ead0 73%)'],
     ['seda', 'Seda', '#2a0738', '#e6c8ff', 'linear-gradient(167deg,#2c0638,#5e1178 13%,#c9aaff 21%,#3a0a4f 27%,#2a0536 35%,#d983c4 44%,#a24fb5 54%,#c772d8 63%,#35094a 73%,#2a0536 84%,#e07f9a)'],
     ['neon', 'Neon', '#1a0f4a', '#ffe75c', 'radial-gradient(75% 20% at 66% 38%,#120a2c 0 40%,#ff7ac0 74%,#ff7ac000),radial-gradient(70% 18% at 0 56%,#ffe75c,#ff8a3c 45%,#ff8a3c00),linear-gradient(170deg,#0c1fae,#1c2ef0 24%,#ff3a55 48%,#ff2a1a 70%,#ff5fa2 86%,#2a145e)'],
