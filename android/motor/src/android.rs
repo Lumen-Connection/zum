@@ -1,0 +1,66 @@
+//! Ponte com o app: `Motor.java` chama as duas funções daqui.
+use crate::Pagina;
+use jni_sys::{jbyteArray, jclass, jfloat, jfloatArray, jobject, JNIEnv};
+use std::ptr::null_mut;
+
+#[repr(C)]
+#[derive(Default)]
+struct Info {
+    w: u32,
+    h: u32,
+    passo: u32,
+    formato: i32,
+    marcas: u32,
+}
+
+#[link(name = "jnigraphics")]
+extern "C" {
+    fn AndroidBitmap_getInfo(env: *mut JNIEnv, b: jobject, i: *mut Info) -> i32;
+    fn AndroidBitmap_lockPixels(env: *mut JNIEnv, b: jobject, p: *mut *mut u8) -> i32;
+    fn AndroidBitmap_unlockPixels(env: *mut JNIEnv, b: jobject) -> i32;
+}
+
+/// Empresta os pixels do Bitmap enquanto `f` roda. Só aceita RGBA de 8 bits.
+unsafe fn com_pixels<R>(env: *mut JNIEnv, b: jobject, f: impl FnOnce(Pagina) -> R) -> Option<R> {
+    let (mut i, mut p) = (Info::default(), null_mut());
+    if AndroidBitmap_getInfo(env, b, &mut i) != 0 || i.formato != 1 || i.w == 0 || i.h == 0 || AndroidBitmap_lockPixels(env, b, &mut p) != 0 {
+        return None;
+    }
+    // SAFETY: o Android garante `passo * h` bytes válidos até unlockPixels.
+    let px = std::slice::from_raw_parts(p, i.passo as usize * i.h as usize);
+    let r = f(Pagina { px, w: i.w as usize, h: i.h as usize, passo: i.passo as usize });
+    AndroidBitmap_unlockPixels(env, b);
+    Some(r)
+}
+
+/// x, y, largura e altura de cada quadro, em sequência.
+///
+/// # Safety
+/// Chamada só pela JVM.
+#[no_mangle]
+pub unsafe extern "system" fn Java_com_lumenconnection_zum_Motor_quadros(env: *mut JNIEnv, _: jclass, b: jobject) -> jfloatArray {
+    let Some(qs) = com_pixels(env, b, crate::quadros) else { return null_mut() };
+    let v: Vec<f32> = qs.iter().flat_map(|q| [q.x, q.y, q.w, q.h]).collect();
+    let a = ((**env).NewFloatArray.unwrap())(env, v.len() as i32);
+    if !a.is_null() {
+        ((**env).SetFloatArrayRegion.unwrap())(env, a, 0, v.len() as i32, v.as_ptr());
+    }
+    a
+}
+
+/// Seis números de 32 bits (x, y, largura e altura na página; largura e altura do recorte) e os pixels RGBA.
+///
+/// # Safety
+/// Chamada só pela JVM.
+#[no_mangle]
+pub unsafe extern "system" fn Java_com_lumenconnection_zum_Motor_balao(env: *mut JNIEnv, _: jclass, b: jobject, x: jfloat, y: jfloat) -> jbyteArray {
+    let Some(Some(r)) = com_pixels(env, b, |p| crate::balao(p, x, y)) else { return null_mut() };
+    let c = r.caixa;
+    let mut v: Vec<u8> = [c.x, c.y, c.w, c.h, r.w as f32, r.h as f32].iter().flat_map(|f| f.to_le_bytes()).collect();
+    v.extend_from_slice(&r.px);
+    let a = ((**env).NewByteArray.unwrap())(env, v.len() as i32);
+    if !a.is_null() {
+        ((**env).SetByteArrayRegion.unwrap())(env, a, 0, v.len() as i32, v.as_ptr().cast());
+    }
+    a
+}

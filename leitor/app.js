@@ -38,8 +38,8 @@
   }
 
   // ---- Tema ----
-  const vista = () => { const t = Temas.usa(estado.tema, estado.cores); document.documentElement.dataset.vidro = +estado.vidro; Nativo?.cor?.(t.base, t.claro); };
-  const colore = async l => { if (estado.coresDe === l.id) return; try { const cv = estado.dados[l.id]?.img ? await emTela(await (await fetch(l.capa)).blob()) : (await pagina(l, 0)).cv; estado.cores = Temas.daCapa(cv); estado.coresDe = l.id; salva(); if (estado.tema === 'capa') vista(); } catch {} };
+  const vista = () => { const t = Temas.usa(estado.tema, estado.cores); fundoNativo(t); document.documentElement.dataset.vidro = +estado.vidro; Nativo?.cor?.(t.base, t.claro); };
+  const colore = async l => { if (estado.coresDe === l.id) return; try { const cv = estado.dados[l.id]?.img ? await emTela(await (await fetch(l.capa)).blob()) : (await inteiro(await pagina(l, 0))).cv; estado.cores = Temas.daCapa(cv); estado.coresDe = l.id; salva(); if (estado.tema === 'capa') vista(); } catch {} };
   vista();
 
   // ---- Livros ----
@@ -55,9 +55,24 @@
     cv.width = Math.round(bm.width * k); cv.height = Math.round(bm.height * k); cv.getContext('2d', { willReadFrequently: true }).drawImage(bm, 0, 0, cv.width, cv.height); bm.close(); return cv;
   }
   const cache = new Map();
+  // No app, quadrinho e PDF são desenhados pelo Android (Folha.java) e os quadros vêm do motor em Rust. O HTML fica só com os botões.
+  const temFolha = !!window.Nativo?.camera, nativa = l => temFolha && !!l.achado && !l.epub;
+  async function daFolha(l, i) {
+    const r = await fetch(`motor/pagina/${l.id}/${i}`); if (!r.ok) throw Error('página'); const j = await r.json(), achados = [];
+    for (let k = 0; k < j.q.length; k += 4) achados.push({ x: j.q[k], y: j.q[k + 1], w: j.q[k + 2], h: j.q[k + 3] });
+    return { cv: { width: j.w, height: j.h, style: {} }, achados, folha: () => l.pega(i) };
+  }
+  // Capas, texto de PDF e cores do tema ainda precisam dos pixels no HTML: só nesses casos a página é aberta aqui também.
+  const inteiro = async p => { if (p.folha) { p.cv = await p.folha(); p.folha = null; } return p; };
+  function fundoNativo(t) {
+    if (!window.Nativo?.fundo) return; const g = t.fundo.slice(t.fundo.lastIndexOf('linear-gradient(')), cs = [...g.matchAll(/(#[0-9a-f]{6})(?:\s+([\d.]+)%)?/gi)].map(m => [m[1], m[2] == null ? null : m[2] / 100]);
+    cs[0][1] ??= 0; cs.at(-1)[1] ??= 1;
+    for (let i = 1; i < cs.length; i++) if (cs[i][1] == null) { const f = cs.findIndex((c, k) => k > i && c[1] != null); cs[i][1] = cs[i - 1][1] + (cs[f][1] - cs[i - 1][1]) / (f - i + 1); }
+    Nativo.fundo(+(g.match(/\((\d+)deg/)?.[1] ?? 180), cs.map(c => c[0]).join(), cs.map(c => c[1]).join());
+  }
   const pagina = (l, i) => {
     const k = l.id + '/' + i;
-    if (!cache.has(k)) { const p = l.pega(i).then(cv => ({ cv, achados: Detector.quadros(cv) })); p.catch(() => cache.delete(k)); cache.set(k, p); if (cache.size > 6) { const v = cache.keys().next().value; cache.get(v).then(o => o.mask && URL.revokeObjectURL(o.mask)).catch(() => {}); cache.delete(v); } }
+    if (!cache.has(k)) { const p = nativa(l) ? daFolha(l, i) : l.pega(i).then(cv => ({ cv, achados: Detector.quadros(cv) })); p.catch(() => cache.delete(k)); cache.set(k, p); if (cache.size > 6) { const v = cache.keys().next().value; cache.get(v).then(o => o.mask && URL.revokeObjectURL(o.mask)).catch(() => {}); cache.delete(v); } }
     return cache.get(k);
   };
   const sentido = l => !!(doLivro(l.id).rtl ?? l.rtl);
@@ -83,7 +98,7 @@
       const autor = estado.dados[l.id]?.autor; d.querySelector('b').textContent = l.titulo; d.querySelector('small').textContent = autor || (l.epub ? 'EPUB' : `${l.tipo}, ${l.n} ${l.n > 1 ? 'páginas' : 'página'}`); d.querySelector('i').style.width = pct(l) + '%'; d.querySelector('.barra').hidden = !pct(l);
       d.firstChild.onclick = () => abre(l);
       if (l.capa) { const im = d.querySelector('img'); im.onerror = () => im.replaceWith(capaTexto(l.titulo)); im.src = l.capa; }
-      else pagina(l, 0).then(p => recorte(d.querySelector('canvas'), p.cv, { x: 0, y: 0, w: p.cv.width, h: Math.min(p.cv.height, p.cv.width * 1.5) })).catch(() => {});
+      else pagina(l, 0).then(inteiro).then(p => recorte(d.querySelector('canvas'), p.cv, { x: 0, y: 0, w: p.cv.width, h: Math.min(p.cv.height, p.cv.width * 1.5) })).catch(() => {});
       if (l.achado) {
         const x = document.createElement('button'); x.className = 'x mais'; x.setAttribute('aria-label', 'Opções de ' + l.titulo); x.innerHTML = '<svg class="i" viewBox="0 0 24 24"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>'; x.onclick = () => ficha(l); d.append(x);
       } else if (l.meu) {
@@ -97,7 +112,7 @@
     const grupos = Nativo ? [['Seus quadrinhos', seus], ['Seus livros', livrosEpub], ['Seus PDFs', pdfs], ['Exemplos', ex]] : [['Sua estante', visiveis]];
     $('livros').replaceChildren(...grupos.filter(g => g[1].length).flatMap(([t, ls]) => { const h = document.createElement('h2'), g = document.createElement('div'); h.textContent = t; g.className = 'grade'; g.append(...ls.map(cartao)); return [h, g]; }));
     const nOc = livros.filter(l => estado.oculto[l.id]).length; $('ocultos').hidden = !nOc; $('ocultos').textContent = `Mostrar ${nOc} ${nOc > 1 ? 'escondidos' : 'escondido'}`;
-    try { const p = await pagina(alvo, alvo.epub ? 0 : e.pag); if (eu !== vezE) return; const qs = quadrosDe(alvo, e.pag, p); $('heroi').height = 1100 / clamp(qs[0].w / qs[0].h, .9, 1.15); recorte($('heroi'), p.cv, qs[0]); recorte($('mini').querySelector('canvas'), p.cv, qs[0]); colore(alvo); } catch {}
+    try { const p = await inteiro(await pagina(alvo, alvo.epub ? 0 : e.pag)); if (eu !== vezE) return; const qs = quadrosDe(alvo, e.pag, p); $('heroi').height = 1100 / clamp(qs[0].w / qs[0].h, .9, 1.15); recorte($('heroi'), p.cv, qs[0]); recorte($('mini').querySelector('canvas'), p.cv, qs[0]); colore(alvo); } catch {}
   }
   $('arq').onchange = async ev => {
     const fs = [...ev.target.files]; ev.target.value = ''; if (!fs.length) return;
@@ -139,6 +154,10 @@
     const s = Math.min((W - m * 2) / v.w, (H - m * 2) / v.h, inteira ? 9 : 3.4 * W / pg.cv.width);
     palco.classList.toggle('anda', anima);
     mundo.style.transform = `translate(${W / 2 - (v.x + v.w / 2) * s}px,${H / 2 - (v.y + v.h / 2) * s}px) scale(${s})`;
+    if (nativa(livro)) {
+      const r = palco.getBoundingClientRect(), D = devicePixelRatio; document.documentElement.classList.add('nativa');
+      Nativo.camera(livro.id, pag, r.left * D, r.top * D, r.right * D, r.bottom * D, s * D, (W / 2 - (v.x + v.w / 2) * s) * D, (H / 2 - (v.y + v.h / 2) * s) * D, q.x, q.y, q.x + q.w, q.y + q.h, anima);
+    }
     pg.cv.style.clipPath = `inset(${q.y}px ${tudo.w - q.x - q.w}px ${tudo.h - q.y - q.h}px ${q.x}px)`; // só o quadro da vez aparece
     mundo._s = s; mundo._x = W / 2 - (v.x + v.w / 2) * s; mundo._y = H / 2 - (v.y + v.h / 2) * s;
     caixas(); rotulo();
@@ -165,7 +184,7 @@
       return false;
     }
     if (eu !== vez) return false;
-    pag = i; pg = p; mundo.querySelector('canvas')?.remove(); mundo.prepend(pg.cv); refaz(onde);
+    pag = i; pg = p; mundo.querySelector('canvas')?.remove(); if (!nativa(livro)) mundo.prepend(pg.cv); refaz(onde);
     if (i + 1 < livro.n) pagina(livro, i + 1).catch(() => {}); return true;
   }
   function refaz(onde = 0) { qs = quadrosDe(livro, pag, pg); monta(); passo = onde < 0 ? passos.length - 1 : clamp(onde, 0, passos.length - 1); camera(false); guarda(); }
@@ -190,7 +209,7 @@
     return limpa(d.querySelector('body'), cam.split('/').map(encodeURIComponent).join('/'), l.id);
   }
   async function partePagina(p, larg, alt) {
-    const a = p.txt ??= Texto.analisa(p.cv), cor = PAPEL[estado.papel][2], f = document.createDocumentFragment();
+    const a = p.txt ??= Texto.analisa((await inteiro(p)).cv), cor = PAPEL[estado.papel][2], f = document.createDocumentFragment();
     if (!a.itens.length) { const c = document.createElement('canvas'); c.width = p.cv.width; c.height = p.cv.height; c.getContext('2d').drawImage(p.cv, 0, 0); f.append(c); return f; }
     if (p.tom !== estado.papel) { if (p.mask) URL.revokeObjectURL(p.mask); p.mask = await Texto.mascara(a, cor); p.tom = estado.papel; const im = new Image(); im.src = p.mask; await im.decode(); }
     const k0 = estado.letra * .92 / a.med;
@@ -229,7 +248,7 @@
     if (eu !== vez) return false;
     telas = Math.max(1, Math.round((folha.scrollWidth + W - larg) / W)); tela = onde < 0 ? telas - 1 : clamp(Math.floor(onde * telas + .001), 0, telas - 1);
     pag = i; pg = pg || {}; mostraTela(); folha.style.visibility = '';
-    if (!l.epub && i + 1 < l.n) setTimeout(() => eu === vez && pagina(l, i + 1).then(p => { if (eu === vez) p.txt ??= Texto.analisa(p.cv); }).catch(() => {}), 150);
+    if (!l.epub && i + 1 < l.n) setTimeout(() => eu === vez && pagina(l, i + 1).then(inteiro).then(p => { if (eu === vez) p.txt ??= Texto.analisa(p.cv); }).catch(() => {}), 150);
     return true;
   }
   function mostraTela() { folha.style.transform = `translateX(${-tela * palco.clientWidth}px)`; rotulo(); guarda(); }
@@ -237,10 +256,11 @@
   // PDF tanto pode ser HQ quanto livro: olha três páginas do meio e decide pela maioria.
   async function pareceLivro(l) {
     const is = [...new Set([.3, .5, .7].map(f => Math.floor(l.n * f)))]; let sim = 0, foi = 0;
-    for (const i of is) try { const p = await pagina(l, i); p.txt ??= Texto.analisa(p.cv); foi++; if (p.txt.texto) sim++; } catch {}
+    for (const i of is) try { const p = await inteiro(await pagina(l, i)); p.txt ??= Texto.analisa(p.cv); foi++; if (p.txt.texto) sim++; } catch {}
     return foi > 0 && sim * 2 > foi;
   }
-  function usaModo(on) { texto = on; original = false; inteira = false; $('livro').hidden = !on; if (!on) folha.replaceChildren(); else { mundo.querySelector('canvas')?.remove(); caixasLimpa(); } }
+  const someFolha = () => { if (temFolha) { document.documentElement.classList.remove('nativa'); Nativo.some(); } };
+  function usaModo(on) { texto = on; if (on) someFolha(); original = false; inteira = false; $('livro').hidden = !on; if (!on) folha.replaceChildren(); else { mundo.querySelector('canvas')?.remove(); caixasLimpa(); } }
   const caixasLimpa = () => $('caixas').replaceChildren();
   function voltaTexto() { const e = doLivro(livro.id); usaModo(true); return vaiTexto(pag, e.frac || 0); }
 
@@ -257,7 +277,7 @@
     if (texto && !estado.dicaL) { avisa('Toque para avançar, ou na borda esquerda para voltar. O tamanho da letra fica em Ajustes.', 7000); estado.dicaL = 1; salva(); }
     else if (!texto && !estado.dica) { avisa('Toque para avançar. Toque num balão para ampliar a fala.', 6000); estado.dica = 1; salva(); }
   }
-  function fecha() { Tradutor.solta(); Nativo?.lendo(false); vez++; $('leitor').hidden = true; $('estante').hidden = false; $('msg').textContent = 'Escolha um CBZ, um ZIP ou várias imagens. Tudo fica só neste aparelho.'; estante(); }
+  function fecha() { someFolha(); Tradutor.solta(); Nativo?.lendo(false); vez++; $('leitor').hidden = true; $('estante').hidden = false; $('msg').textContent = 'Escolha um CBZ, um ZIP ou várias imagens. Tudo fica só neste aparelho.'; estante(); }
   function anda(d) {
     if (!pg || editando) return;
     if (!$('fala').hidden) { $('fala').hidden = true; if (d > 0) return; }
@@ -291,14 +311,23 @@
     tela.append(bt); if (e.trad) vai();
   }
   const acha = (x, y) => qs.findIndex(q => x >= q.x && x <= q.x + q.w && y >= q.y && y <= q.y + q.h);
-  function toque(x, y) {
+  async function balaoNativo(u, v) {
+    const b = await (await fetch(`motor/balao/${livro.id}/${pag}?x=${u}&y=${v}`)).arrayBuffer(); if (b.byteLength < 24) return null;
+    const [x, y, w, h, lw, lh] = new Float32Array(b, 0, 6), cv = document.createElement('canvas'); cv.width = lw; cv.height = lh;
+    cv.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(b, 24), lw, lh), 0, 0); return { x, y, w, h, cv };
+  }
+  async function toque(x, y) {
     if (original) return voltaTexto();
     if (texto) { const r = palco.getBoundingClientRect(); return anda(x - r.left < r.width * .28 ? -1 : 1); }
     if (!$('fala').hidden) { $('fala').hidden = true; return; }
     const [u, v] = pt(x, y);
     if (inteira) { const i = acha(u, v); if (i >= 0) { inteira = false; passo = passos.findIndex(p => p.i === i); camera(); guarda(); } return; }
     const q = passos[passo].q;
-    if (u > q.x && u < q.x + q.w && v > q.y && v < q.y + q.h) { const b = Detector.balao(pg.cv, u, v); if (b) { $('aviso').hidden = true; return amplia(b); } }
+    if (u > q.x && u < q.x + q.w && v > q.y && v < q.y + q.h) {
+      const eu = vez, aqui = passo, b = nativa(livro) ? await balaoNativo(u, v).catch(() => null) : Detector.balao(pg.cv, u, v);
+      if (eu !== vez || aqui !== passo || $('leitor').hidden) return; // a pessoa já foi adiante
+      if (b) { $('aviso').hidden = true; return amplia(b); }
+    }
     anda(1);
   }
 

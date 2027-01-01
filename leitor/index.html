@@ -61,6 +61,7 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke
 /* Leitor: a mesma luz do tema, bem baixa, para o desenho mandar */
 #leitor{--acc:var(--realce);--sobre:#14101f;--ink:#fff;--ink2:#ffffffd1;--fio:#ffffff2e;--luz:#ffffff59;--toque:#ffffff24;position:fixed;inset:0;background:linear-gradient(#08080cc7,#08080cb0 70%,#08080c66),var(--grao),var(--fundo),#08080c;color:#fff;display:flex;flex-direction:column;user-select:none;-webkit-user-select:none}
 #leitor .vidro{--vidro:#1b1b2680;--solido:#22222c}
+.nativa,.nativa body,.nativa #leitor{background:none}.nativa #fundo{display:none}.nativa .anda #mundo{transition:none}.nativa dialog.vidro{background:var(--solido)}.nativa #fala{background:#0b0b12c7}
 #palco{flex:1;position:relative;overflow:hidden;touch-action:none;cursor:pointer;outline-offset:-4px}
 #mundo{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
 #mundo canvas{display:block;position:absolute;left:0;top:0}
@@ -87,7 +88,7 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke
 nav{position:relative;display:flex;align-items:center;gap:4px;height:56px;margin:4px 10px max(8px,env(safe-area-inset-bottom,0px));padding:4px;border-radius:28px;max-width:560px;width:calc(100% - 20px);align-self:center;overflow:hidden}
 nav button{background:none;width:48px;height:48px;padding:0}nav button[aria-pressed=true]{background:var(--acc);color:var(--sobre)}nav button:disabled{opacity:.4}
 #onde{flex:1;text-align:center;font-size:14px;line-height:1.3;color:var(--ink2)}#onde b{display:block;font-size:16px;font-weight:600;color:#fff}#onde,#onde b{white-space:nowrap}
-#linha{position:absolute;left:28px;right:28px;bottom:0;height:3px;border-radius:2px;background:#ffffff2e}#linha i{display:block;height:100%;border-radius:2px;background:var(--acc);transition:width .3s}
+#linha{position:absolute;left:28px;right:28px;bottom:0;height:3px;border-radius:2px;background:#ffffff2e}#linha i{display:block;height:100%;border-radius:2px;background:var(--acc)}
 .num{position:absolute;border:3px solid var(--erro);background:#ff5b8f1f;touch-action:none}
 .num>b{position:absolute;left:0;top:0;min-width:30px;padding:3px 7px;background:var(--erro);color:#14101f;font-size:16px;font-weight:600;text-align:center}
 .num.sel{border-color:#ffe14a;background:#ffe14a40}.num.sel>b{background:#ffe14a}

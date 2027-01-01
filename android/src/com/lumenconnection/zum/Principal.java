@@ -16,6 +16,7 @@ import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.webkit.*;
+import android.widget.FrameLayout;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.util.Collections;
@@ -26,19 +27,25 @@ public class Principal extends Activity {
   static final String BASE = "https://appassets.androidplatform.net/";
   private WebView web;
   private Acervo acervo;
+  private Motor motor;
+  private Folha folha;
+  private FrameLayout raiz;
+  private int pedido;
   private Silencio silencio;
   private boolean pronta, lendo, claro, naTela;
   private ValueCallback<Uri[]> escolha;
 
   @Override protected void onCreate(Bundle b) {
     super.onCreate(b);
-    acervo = new Acervo(this);
+    acervo = new Acervo(this); motor = new Motor(acervo);
     silencio = new Silencio(this); silencio.desliga();
     Thread.UncaughtExceptionHandler antes = Thread.getDefaultUncaughtExceptionHandler();
     if (b == null) Thread.setDefaultUncaughtExceptionHandler((th, e) -> { try { silencio.desliga(); } catch (Throwable x) { } antes.uncaughtException(th, e); });
     web = new WebView(this);
-    web.setBackgroundColor(Color.parseColor(getSharedPreferences("tema", 0).getString("cor", "#1b2030")));
-    setContentView(web);
+    // De baixo para cima: cor do tema, página do quadrinho e botões. A página web é transparente onde a folha aparece.
+    raiz = new FrameLayout(this); raiz.setBackgroundColor(Color.parseColor(getSharedPreferences("tema", 0).getString("cor", "#1b2030")));
+    web.setBackgroundColor(Color.TRANSPARENT); raiz.addView(folha = new Folha(this)); raiz.addView(web);
+    setContentView(raiz);
     WebSettings s = web.getSettings();
     s.setJavaScriptEnabled(true);
     s.setDomStorageEnabled(true);
@@ -67,6 +74,11 @@ public class Principal extends Activity {
       if (!u.toString().startsWith(BASE)) return falta();
       String[] p = u.getPath().substring(1).split("/");
       if (p[0].equals("pag") && p.length == 3) return manda(acervo.pagina(p[1], Integer.parseInt(p[2])), "image/jpeg");
+      if (p[0].equals("motor") && p.length == 4) {
+        int i = Integer.parseInt(p[3]);
+        if (p[1].equals("pagina")) return manda(new ByteArrayInputStream(motor.json(p[2], i).getBytes("UTF-8")), "application/json");
+        return manda(new ByteArrayInputStream(motor.balao(p[2], i, Float.parseFloat(u.getQueryParameter("x")), Float.parseFloat(u.getQueryParameter("y")))), "application/octet-stream");
+      }
       if (p[0].equals("capa") && p.length == 2) return manda(acervo.capa(p[1]), "image/jpeg");
       if (p[0].equals("rede") || p[0].equals("guardacapa")) {
         if (!getSharedPreferences("rede", 0).getBoolean("ligada", false)) return falta();
@@ -114,6 +126,21 @@ public class Principal extends Activity {
         catch (Exception e) { startActivity(new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)); }
       });
     }
+    // Medidas em pixels da tela, menos o quadro (q), que vem em pixels da página.
+    @JavascriptInterface public void camera(String id, int i, float l, float t, float r, float b, float s, float x, float y, float ql, float qt, float qr, float qb, boolean anima) {
+      runOnUiThread(() -> {
+        int eu = ++pedido; android.graphics.RectF area = new android.graphics.RectF(l, t, r, b); float[] alvo = {s, x, y, ql, qt, qr, qb};
+        Motor.Pagina p = motor.pronta(id, i);
+        if (p != null) { folha.mostra(p.mapa, area, alvo, anima); return; }
+        new Thread(() -> { try { Motor.Pagina n = motor.pagina(id, i); runOnUiThread(() -> { if (eu == pedido) folha.mostra(n.mapa, area, alvo, false); }); } catch (Exception | OutOfMemoryError e) { android.util.Log.w("Zum", "folha", e); } }).start();
+      });
+    }
+    @JavascriptInterface public void some() { runOnUiThread(() -> { pedido++; folha.some(); motor.solta(); }); }
+    @JavascriptInterface public void fundo(float graus, String cores, String onde) {
+      String[] c = cores.split(","), o = onde.split(","); if (c.length < 2 || c.length != o.length) return;
+      int[] cs = new int[c.length]; float[] os = new float[c.length]; for (int i = 0; i < c.length; i++) { cs[i] = Color.parseColor(c[i]); os[i] = Float.parseFloat(o[i]); }
+      runOnUiThread(() -> folha.fundo(graus, cs, os));
+    }
     @JavascriptInterface public void rede(boolean on) { getSharedPreferences("rede", 0).edit().putBoolean("ligada", on).commit(); }
     @JavascriptInterface public void tiraCapa(String id) { acervo.tiraCapa(id); }
     // As barras do sistema acompanham o tema escolhido.
@@ -136,7 +163,7 @@ public class Principal extends Activity {
   @SuppressWarnings("deprecation")
   private void pinta(String hex, boolean claro) {
     int c = Color.parseColor(hex);
-    web.setBackgroundColor(c); getWindow().setStatusBarColor(c); getWindow().setNavigationBarColor(c);
+    raiz.setBackgroundColor(c); getWindow().setStatusBarColor(c); getWindow().setNavigationBarColor(c);
     if (!lendo) getWindow().getDecorView().setSystemUiVisibility(claro ? View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR : 0);
     if (Build.VERSION.SDK_INT >= 30) {
       int m = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
@@ -177,7 +204,7 @@ public class Principal extends Activity {
   // Ao voltar para o app, procura de novo: pega downloads novos e a permissão recém-dada.
   @Override protected void onResume() { super.onResume(); web.onResume(); if (pronta) { busca(); js("ZumApp.voltou()"); } }
   @Override protected void onPause() { super.onPause(); web.onPause(); }
-  @Override protected void onDestroy() { web.destroy(); super.onDestroy(); }
+  @Override protected void onDestroy() { folha.fecha(); web.destroy(); super.onDestroy(); }
   @Override public void onRequestPermissionsResult(int c, String[] p, int[] r) { if (pronta) busca(); }
   @Override protected void onActivityResult(int c, int res, Intent d) {
     if (c != 1 || escolha == null) return;

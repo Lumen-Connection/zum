@@ -198,6 +198,26 @@ class Acervo {
       return new ByteArrayInputStream(pdf != null ? jpeg(desenha(pdf, i, 2400), 94) : le(zip, paginas.get(i)));
     }
   }
+  /** A mesma página, já aberta na memória para a folha nativa. O limite de 2600 é o mesmo do leitor em HTML: as correções de quadro valem nos dois. */
+  Bitmap mapa(String id, int i) throws IOException {
+    byte[] b;
+    synchronized (trava) {
+      prepara(id);
+      if (pdf != null) return desenha(pdf, i, 2400);
+      b = soltas != null ? java.nio.file.Files.readAllBytes(soltas[i].toPath()) : le(zip, paginas.get(i));
+    }
+    Bitmap m;
+    if (android.os.Build.VERSION.SDK_INT >= 28) m = android.graphics.ImageDecoder.decodeBitmap(android.graphics.ImageDecoder.createSource(java.nio.ByteBuffer.wrap(b)), (d, info, s) -> {
+      int w = info.getSize().getWidth(), h = info.getSize().getHeight(); float k = Math.min(1, 2600f / Math.max(w, h));
+      d.setAllocator(android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE); d.setTargetColorSpace(android.graphics.ColorSpace.get(android.graphics.ColorSpace.Named.SRGB));
+      d.setOnPartialImageListener(e -> true); if (k < 1) d.setTargetSize(Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k)));
+    });
+    else {
+      m = BitmapFactory.decodeByteArray(b, 0, b.length); if (m == null) throw new IOException("imagem");
+      float k = 2600f / Math.max(m.getWidth(), m.getHeight()); if (k < 1) m = Bitmap.createScaledBitmap(m, Math.max(1, Math.round(m.getWidth() * k)), Math.max(1, Math.round(m.getHeight() * k)), true);
+    }
+    return m.getConfig() == Bitmap.Config.ARGB_8888 ? m : m.copy(Bitmap.Config.ARGB_8888, false);
+  }
   /** Um arquivo de dentro do EPUB: capítulo ou imagem. */
   InputStream parte(String id, String nome) throws IOException {
     Item it = itens.get(id);

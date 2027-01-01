@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 NDK=$(ls -d "$(cygpath -m "$ANDROID_HOME")"/ndk/* | tail -1); CC=$NDK/toolchains/llvm/prebuilt/windows-x86_64/bin/clang++.exe
 F="strlist strfn pathfn smallfn global file filefn filcreat archive arcread unicode system crypt crc rawread encname resource match timefn rdwrfn consio options errhnd rarvm secpassword rijndael getbits sha1 sha256 blake2s hash extinfo extract volume list find unpack headers threadpool rs16 cmddata ui largepage filestr scantree dll qopen rar"
-rm -rf lib; T=$(mktemp -d)
+rm -f lib/*/libzum.so; T=$(mktemp -d)
 for A in arm64-v8a:aarch64-linux-android26 armeabi-v7a:armv7a-linux-androideabi26 x86_64:x86_64-linux-android26; do
   abi=${A%%:*}; mkdir -p lib/$abi $T/$abi
   O="--target=${A##*:} -Os -std=c++17 -fPIC -fvisibility=hidden -ffunction-sections -fdata-sections -w -D_FILE_OFFSET_BITS=64 -D_LARGEFILE_SOURCE -DRARDLL -DSILENT -D_UNIX -Iunrar"
