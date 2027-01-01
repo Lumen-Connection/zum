@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools" package="com.lumenconnection.zum" android:versionCode="7" android:versionName="0.7">
+  <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34"/>
+  <!-- Só para a busca de capas, que nasce desligada. Quem usa é a classe Rede, e só com os catálogos da lista dela. -->
+  <uses-permission android:name="android.permission.INTERNET"/>
+  <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"/>
+  <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="29"/>
+  <!-- Avisos quietos durante a leitura (Silencio.java e Avisos.java) -->
+  <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY"/>
+  <queries><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent></queries>
+  <application android:label="Zum" android:icon="@mipmap/icone" android:theme="@style/Tema" android:extractNativeLibs="true" android:allowBackup="false" android:requestLegacyExternalStorage="true">
+    <activity android:name=".Principal" android:exported="true" android:launchMode="singleTask" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|density|uiMode|fontScale|locale">
+      <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+      <intent-filter><action android:name="android.app.action.AUTOMATIC_ZEN_RULE"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
+    </activity>
+    <service android:name=".Avisos" android:label="Zum: avisos durante a leitura" android:exported="true" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+      <intent-filter><action android:name="android.service.notification.NotificationListenerService"/></intent-filter>
+    </service>
+  </application>
+</manifest>

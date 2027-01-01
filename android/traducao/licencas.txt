@@ -1,0 +1,8 @@
+Componentes usados na tradução de balões
+- Tesseract / tesseract.js 7.0.0 e tesseract.js-core 6.1.2: Apache 2.0 (texto em licenca-tesseract.txt)
+- Modelo de leitura eng.traineddata (tessdata): Apache 2.0
+- Transformers.js 4.4.0 (Hugging Face): Apache 2.0
+- ONNX Runtime Web 1.31.1 (Microsoft): MIT
+- Modelo OPUS-MT en-ROMANCE (Helsinki-NLP), versão ONNX de Xenova: Apache 2.0
+- Fonte Comic Neue: SIL Open Font License 1.1 (texto em licenca-comic-neue.txt)
+- tesseract-worker.min.js tem uma mudança nossa: na inicialização, o idioma usa o nome (code), e não os dados (data).

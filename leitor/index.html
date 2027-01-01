@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Zum</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bangers&family=Comic+Neue:wght@700&display=swap">
+<style>
+@font-face{font-family:Lexend;src:url(lexend.woff2) format("woff2");font-weight:100 900;font-display:block}
+:root{color-scheme:dark;--ink:#fff;--ink2:#ffffffd1;--fio:#ffffff2e;--luz:#ffffff59;--toque:#ffffff1f;--erro:#ff5b8f}
+:root[data-claro="1"]{color-scheme:light;--ink:#1b1730;--ink2:#1b1730d9;--fio:#1b173024;--luz:#fff;--toque:#1b173017}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--base,#1b2030);color:var(--ink);font:400 16px/1.5 Lexend,system-ui,sans-serif;overflow-x:clip}
+[hidden]{display:none!important}
+#fundo{position:fixed;inset:0;z-index:-1;background:var(--grao),var(--fundo);will-change:transform}
+button,.btn{font:600 16px/1.2 Lexend,system-ui,sans-serif;min-height:48px;padding:0 20px;border:0;border-radius:24px;background:var(--toque);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;touch-action:manipulation}
+button:active,.btn:active{filter:brightness(1.15)}
+.pri{background:var(--acc);color:var(--sobre)}
+:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+/* O vidro: desfoca o que passa atrás e tem um fio de luz na borda de cima. */
+.vidro{background:var(--vidro);-webkit-backdrop-filter:blur(18px) saturate(1.5);backdrop-filter:blur(18px) saturate(1.5);box-shadow:inset 0 1px 0 var(--luz),inset 0 0 0 1px var(--fio),0 10px 30px #0000003d}
+:root[data-vidro="1"] .vidro{background:var(--solido);-webkit-backdrop-filter:none;backdrop-filter:none}
+:root[data-vidro="1"] #livros,:root[data-vidro="1"] .folha{background:var(--solido)}
+
+/* Estante */
+#estante{max-width:1080px;margin:auto;padding-bottom:104px}
+#topo{position:absolute;z-index:2;left:max(20px,calc(50% - 520px));right:max(20px,calc(50% - 520px));top:16px;display:flex;align-items:center;justify-content:space-between}
+#topo h1{font-size:20px;font-weight:700;line-height:1.2;margin:0;letter-spacing:-.02em}
+#hero{display:block;width:100%;padding:0;text-align:left;background:none;border-radius:0;position:relative;color:var(--ink)}
+#hero:active{filter:none}
+#hero canvas{display:block;width:100%;height:auto;max-height:76vh;object-fit:cover;-webkit-mask:linear-gradient(#000 52%,#0000 97%);mask:linear-gradient(#000 52%,#0000 97%)}
+#hero::before{content:"";position:absolute;inset:0 0 auto;height:128px;z-index:1;background:linear-gradient(var(--veu) 24%,var(--nada))}
+#hero>span{display:block;position:relative;margin-top:-132px;padding:72px 20px 24px;background:linear-gradient(var(--nada),var(--pele) 56%,var(--nada))}
+#hero b{display:block;font-size:32px;line-height:1.1;font-weight:700;letter-spacing:-.03em;text-wrap:balance;overflow-wrap:anywhere}
+#hero small{display:block;margin:8px 0 16px;font-size:16px;font-weight:400;color:var(--ink2)}
+#hero .btn{width:100%;max-width:360px}
+.folha{margin:0 12px 12px;padding:20px;border-radius:28px;background:var(--pele);box-shadow:inset 0 1px 0 var(--fio)}
+#livros{margin:0 12px 12px;padding:4px 16px 20px;border-radius:28px;background:var(--pele);box-shadow:inset 0 1px 0 var(--fio)}
+#estante h2{font-size:20px;line-height:1.2;font-weight:600;letter-spacing:-.01em;margin:20px 0 12px}
+.grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:20px 12px}
+.livro{position:relative}
+.livro>button:first-child{display:block;width:100%;padding:0;background:none;color:inherit;text-align:left;border-radius:12px;font-weight:400}
+.livro canvas,.livro img{display:block;width:100%;aspect-ratio:2/3;object-fit:cover;object-position:top;border-radius:12px;background:var(--toque)}
+.livro b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:10px;font-weight:600;line-height:1.3;overflow-wrap:anywhere}.livro small{display:block;margin-top:2px;font-size:14px;color:var(--ink2)}
+.barra{height:4px;border-radius:2px;background:var(--fio);margin-top:8px;overflow:hidden}.barra i{display:block;height:100%;border-radius:2px;background:var(--acc)}
+.livro .x{position:absolute;top:4px;right:4px;width:44px;min-height:44px;padding:0;border:7px solid #0000;border-radius:22px;background:#000000a6 padding-box;color:#fff}
+.livro .x svg{width:18px;height:18px}
+#busca p,#importar p{margin:0;max-width:60ch}#permite{width:100%;margin-top:16px}
+#busca.so{background:none;box-shadow:none;padding:0 8px;margin-bottom:16px;color:var(--ink2);font-size:14px}
+#credito{font-size:14px;margin:16px 28px 0;color:var(--ink2)}
+#ocultos{margin:0 20px 12px}
+#importar h2{margin-top:0}#importar .btn{width:100%;margin-top:16px}
+#arq{position:absolute;opacity:0;width:1px;height:1px}#arq:focus-visible+.btn{outline:3px solid var(--acc)}
+#mini{position:fixed;z-index:2;left:max(12px,calc(50% - 280px));right:max(12px,calc(50% - 280px));bottom:max(12px,env(safe-area-inset-bottom,0px));height:68px;padding:8px;border-radius:34px;gap:12px;justify-content:flex-start;text-align:left;font-weight:400}
+#mini canvas{width:52px;height:52px;border-radius:26px;flex:none}
+#mini span{flex:1}#mini b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#mini small{display:block;font-size:14px;color:var(--ink2)}
+#mini i{flex:none;width:52px;height:52px;border-radius:26px;display:grid;place-items:center;background:var(--acc);color:var(--sobre)}#mini i svg{fill:currentColor}
+
+/* Leitor: a mesma luz do tema, bem baixa, para o desenho mandar */
+#leitor{--acc:var(--realce);--sobre:#14101f;--ink:#fff;--ink2:#ffffffd1;--fio:#ffffff2e;--luz:#ffffff59;--toque:#ffffff24;position:fixed;inset:0;background:linear-gradient(#08080cc7,#08080cb0 70%,#08080c66),var(--grao),var(--fundo),#08080c;color:#fff;display:flex;flex-direction:column;user-select:none;-webkit-user-select:none}
+#leitor .vidro{--vidro:#1b1b2680;--solido:#22222c}
+#palco{flex:1;position:relative;overflow:hidden;touch-action:none;cursor:pointer;outline-offset:-4px}
+#mundo{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
+#mundo canvas{display:block;position:absolute;left:0;top:0}
+.anda #mundo{transition:transform .42s cubic-bezier(.3,.7,.2,1)}.anda #mundo canvas{transition:clip-path .42s cubic-bezier(.3,.7,.2,1)}
+#livro{position:absolute;inset:0;overflow:hidden;background:var(--pp);color:var(--tt)}
+#folha{position:absolute;top:22px;bottom:18px;column-fill:auto;font-family:Georgia,"Noto Serif",serif;line-height:1.5;overflow-wrap:break-word;hyphens:auto}
+#folha p,#folha li,#folha blockquote,#folha pre,#folha div{margin:0 0 .55em}#folha p.r{text-indent:1.2em}#folha .c{text-align:center}#folha p{word-spacing:.08em}#folha .g{line-height:1.15;margin:.3em 0 .7em}
+#folha h1,#folha h2,#folha h3,#folha h4,#folha h5,#folha h6{font-size:1.3em;line-height:1.2;margin:0 0 .7em;break-after:avoid;hyphens:manual}#folha h1{font-size:1.55em}
+#folha blockquote{margin-left:1em}#folha ul,#folha ol{padding-left:1.3em;margin:0 0 .55em}#folha pre{white-space:pre-wrap;font-size:.85em}#folha table{max-width:100%;font-size:.8em}#folha td,#folha th{padding:2px 6px;border:1px solid}
+#folha img,#folha canvas{display:block;max-width:100%;max-height:calc(var(--alt)*1px);margin:0 auto .6em;break-inside:avoid;object-fit:contain}
+#folha i.w{display:inline-block;background-repeat:no-repeat}#folha hr{border:0;border-top:1px solid;opacity:.4;margin:.8em 25%}
+#noite{position:absolute;inset:0;background:#2a1300;opacity:0;pointer-events:none}
+#fala{position:absolute;inset:0;background:#0b0b1294;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);display:grid;place-content:center;justify-items:center;gap:16px}
+:root[data-vidro="1"] #fala{background:#0b0b12d9;-webkit-backdrop-filter:none;backdrop-filter:none}
+#fala button{background:var(--acc);color:var(--sobre)}#fala button:disabled{opacity:1;background:#2b2c36;color:#fff}
+#fala p{margin:0 16px;max-width:420px;color:#fff;text-align:center}#fala p.pt{padding:16px 18px;border-radius:14px;background:#fff;color:#16121c;font-size:24px;font-weight:600;line-height:1.25}
+#fala canvas{max-width:none;animation:cresce .2s ease-out}
+@keyframes cresce{from{transform:scale(.5);opacity:0}}
+#aviso{position:absolute;left:16px;right:16px;bottom:12px;margin:auto;max-width:420px;padding:12px 20px;border-radius:24px;color:#fff;text-align:center;text-wrap:balance;pointer-events:none}
+#leitor #aviso{--vidro:#14141ed1}
+#fim{position:absolute;inset:0;display:grid;place-content:center;gap:12px;padding:24px;text-align:center;background:#0b0b12d1;-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);cursor:default}
+:root[data-vidro="1"] #fim{background:#0b0b12;-webkit-backdrop-filter:none;backdrop-filter:none}
+#fim h2{font-size:32px;font-weight:700;line-height:1.1;letter-spacing:-.03em;margin:0}#fim p{margin:0 0 12px}#fim button:last-child{background:var(--acc);color:var(--sobre)}
+nav{position:relative;display:flex;align-items:center;gap:4px;height:56px;margin:4px 10px max(8px,env(safe-area-inset-bottom,0px));padding:4px;border-radius:28px;max-width:560px;width:calc(100% - 20px);align-self:center;overflow:hidden}
+nav button{background:none;width:48px;height:48px;padding:0}nav button[aria-pressed=true]{background:var(--acc);color:var(--sobre)}nav button:disabled{opacity:.4}
+#onde{flex:1;text-align:center;font-size:14px;line-height:1.3;color:var(--ink2)}#onde b{display:block;font-size:16px;font-weight:600;color:#fff}#onde,#onde b{white-space:nowrap}
+#linha{position:absolute;left:28px;right:28px;bottom:0;height:3px;border-radius:2px;background:#ffffff2e}#linha i{display:block;height:100%;border-radius:2px;background:var(--acc);transition:width .3s}
+.num{position:absolute;border:3px solid var(--erro);background:#ff5b8f1f;touch-action:none}
+.num>b{position:absolute;left:0;top:0;min-width:30px;padding:3px 7px;background:var(--erro);color:#14101f;font-size:16px;font-weight:600;text-align:center}
+.num.sel{border-color:#ffe14a;background:#ffe14a40}.num.sel>b{background:#ffe14a}
+.num i{position:absolute;right:-22px;bottom:-22px;width:44px;height:44px;display:grid;place-items:center}.num i::after{content:"";width:22px;height:22px;border-radius:50%;background:#ffe14a;border:3px solid #10131f}
+#ferr{margin:4px 10px;padding:12px;border-radius:28px}#ferr p{margin:0 8px 12px;font-size:14px}
+#ferr div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}#ferr button{padding:0 6px;font-size:14px;border-radius:16px}#ferr button:disabled{opacity:.4}#ferr #pronto{background:var(--acc);color:var(--sobre)}#ferr button[aria-pressed=true]{background:#fff;color:#14101f}
+
+/* Ficha do quadrinho */
+#fcab{display:grid;grid-template-columns:96px 1fr;gap:16px;align-items:center;margin-bottom:12px}#fcab h2{margin:0 0 4px;overflow-wrap:anywhere}#fcab p{margin:0;color:var(--ink2);font-size:14px}
+#fimg{width:96px;aspect-ratio:2/3;object-fit:cover;object-position:top;border-radius:12px;background:var(--toque)}
+#opcoes{display:grid;grid-template-columns:repeat(3,1fr);gap:12px 8px;margin-bottom:12px}#opcoes:empty{display:none}
+#opcoes button{display:block;padding:0;background:none;border-radius:12px;font-size:12px;font-weight:400;text-align:left;line-height:1.3}#opcoes img{display:block;width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:12px;background:var(--toque);margin-bottom:4px}
+#opcoes button[aria-pressed=true] img{outline:3px solid var(--ink);outline-offset:-3px}#opcoes span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+dialog #fmsg{margin:0 0 12px}.nota{margin:8px 4px 0;font-size:12px;color:var(--ink2)}
+.livro .x.mais svg{fill:currentColor;stroke:none}
+
+/* Avisos durante a leitura */
+.jeitos{display:grid;gap:4px;padding:4px;border-radius:24px;background:var(--toque);margin-bottom:12px}.jeitos button{display:block;text-align:left;background:none;padding:10px 16px;border-radius:20px;font-size:16px;font-weight:600;line-height:1.3}
+.jeitos small{display:block;font-size:14px;font-weight:400;color:var(--ink2)}.jeitos button[aria-checked=true]{background:var(--acc);color:var(--sobre)}.jeitos button[aria-checked=true] small{color:inherit}
+.jeitos.curto button:not([aria-checked=true]){padding-block:8px}.jeitos.curto button:not([aria-checked=true]) small{display:none}
+#paz>#pazpede{background:var(--acc);color:var(--sobre)}
+#lista{max-height:min(264px,34vh);overflow-y:auto;overscroll-behavior:contain;margin:0 -4px 12px;padding:0 4px}#lista label{display:flex;align-items:center;gap:12px;min-height:48px;font-size:16px}#lista span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#lista img,#lista i{flex:none;width:32px;height:32px;border-radius:10px;object-fit:contain}#lista i{display:grid;place-items:center;background:var(--toque)}#lista input{flex:none;width:24px;height:24px;margin:0;accent-color:var(--acc)}
+#paz>#pazfalta{margin:0 0 12px;color:var(--ink)}#paz>#pazok:not(.pri){background:var(--toque);color:var(--ink)}
+
+/* Ajustes e temas */
+dialog{max-height:88%;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;width:min(calc(100% - 16px),520px);max-width:none;margin:auto auto 8px;border:0;border-radius:32px;padding:24px 20px 20px;color:var(--ink)}
+dialog.vidro{background:var(--painel);-webkit-backdrop-filter:blur(28px) saturate(1.6);backdrop-filter:blur(28px) saturate(1.6)}
+dialog::backdrop{background:#00000059}dialog h2{margin:0 0 16px;font-size:20px;font-weight:600;line-height:1.2}dialog>p{margin:-8px 0 16px;color:var(--ink2);font-size:14px}
+fieldset{border:0;padding:0;margin:0 0 16px}legend,.rot{font-weight:400;font-size:14px;color:var(--ink2);padding:0;margin-bottom:8px;display:block}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:24px;background:var(--toque)}.tres{grid-template-columns:repeat(3,1fr)}.seg button{background:none;font-size:14px;font-weight:400;min-height:44px;padding:4px 8px;border-radius:20px}.seg button[aria-pressed=true]{background:var(--acc);color:var(--sobre);font-weight:600}
+input[type=range]{width:100%;height:44px;margin:-6px 0 4px;accent-color:var(--acc)}
+dialog>button{width:100%;margin-top:8px}.dois{display:flex;gap:8px}.dois button{flex:1;padding:0 8px;font-size:14px}dialog>button:last-child{background:var(--acc);color:var(--sobre)}
+#amostras{display:grid;grid-template-rows:auto auto;grid-auto-flow:column;grid-auto-columns:calc((100% - 32px)/4.4);gap:12px 8px;margin:0 -20px 16px;padding:0 20px;overflow-x:auto;scrollbar-width:none;scroll-padding:20px}
+.tema{display:block;padding:0;min-height:0;border-radius:18px;background:none;font-size:12px;font-weight:400;text-align:center}
+.tema i{display:block;aspect-ratio:5/6;border-radius:18px;margin-bottom:4px;box-shadow:inset 0 0 0 1px var(--fio)}
+.tema[aria-checked=true]{font-weight:600}.tema[aria-checked=true] i{outline:3px solid var(--ink);outline-offset:-3px}
+@media(min-width:700px){#hero canvas{max-height:56vh}#hero b{font-size:44px}#hero>span,#topo{padding-left:0}}
+@media(prefers-reduced-motion:reduce){*,.anda #mundo,.anda #mundo canvas{transition:none!important;animation:none!important}}
+.livro .x.mais{color:#fff}
+</style>
+</head>
+<body>
+<div id="fundo"></div>
+<main id="estante">
+  <header id="topo"><h1>Zum</h1><button id="abretemas" class="vidro">Ajustes</button></header>
+  <button id="hero"><canvas id="heroi" width="1100" height="660"></canvas><span><b id="htit">O último farol</b><small id="hsub"></small><span class="btn pri" id="hacao">Ler</span></span></button>
+  <section id="busca" class="folha" hidden><p id="achados" role="status">Procurando quadrinhos e livros no celular...</p><button id="permite" class="pri" hidden>Permitir busca</button></section>
+  <div id="livros"></div>
+  <button id="ocultos" hidden></button>
+  <section id="importar" class="folha">
+    <h2>Ler um arquivo seu</h2>
+    <p id="msg" role="status">Escolha um CBZ, um ZIP ou várias imagens. Tudo fica só neste aparelho.</p>
+    <input type="file" id="arq" multiple accept=".cbz,.zip,image/*,application/zip,application/x-cbz,application/vnd.comicbook+zip,application/octet-stream"><label class="btn" for="arq">Escolher arquivo</label>
+  </section>
+  <p id="credito" hidden>CBR lido com UnRAR, de Alexander Roshal.</p>
+  <button id="mini" class="vidro" hidden><canvas width="156" height="156"></canvas><span><b></b><small></small></span><i><svg class="i" viewBox="0 0 24 24"><path d="M9 6.5v11l8.5-5.5z"/></svg></i></button>
+</main>
+
+<div id="leitor" hidden>
+  <div id="palco" tabindex="0" role="application" aria-label="Página. Toque ou use a seta para avançar.">
+    <div id="mundo"></div>
+    <div id="caixas"></div><div id="livro" hidden><div id="folha" lang="pt-BR"></div></div><div id="noite"></div>
+    <div id="fala" hidden></div><div id="aviso" class="vidro" role="status" hidden></div>
+    <div id="fim" hidden><h2>Fim</h2><p id="fimt"></p><button id="denovo">Ler de novo</button><button id="sair2">Voltar à estante</button></div>
+  </div>
+  <div id="ferr" class="vidro" hidden><p id="dica"></p><div>
+    <button id="novo" aria-pressed="false">Novo quadro</button><button id="apaga">Excluir</button><button id="ordem" aria-pressed="false">Refazer ordem</button>
+    <button id="desfaz">Desfazer</button><button id="auto">Automático</button><button id="pronto">Pronto</button></div></div>
+  <nav class="vidro">
+    <button id="sair" aria-label="Voltar à estante"><svg class="i" viewBox="0 0 24 24"><path d="M4 5h4v14H4zM10 5h4v14h-4zM16 6l4-1 2 13-4 1z"/></svg></button>
+    <button id="volta" aria-label="Quadro anterior"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div id="onde" aria-live="polite"></div>
+    <button id="inteira" aria-label="Ver página inteira" aria-pressed="false"><svg class="i" viewBox="0 0 24 24"><path d="M5 3h14v18H5zM5 10h14M12 10v11"/></svg></button>
+    <button id="ajustes" aria-label="Ajustes"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg></button>
+    <div id="linha"><i></i></div>
+  </nav>
+</div>
+
+<dialog id="menu" class="vidro"><h2>Ajustes da leitura</h2>
+  <fieldset data-so="modo"><legend>Jeito de ler</legend><div class="seg" data-k="modo"><button data-v="0">Quadro a quadro</button><button data-v="1">Livro, letra grande</button></div></fieldset>
+  <fieldset data-so="livro"><legend>Tamanho da letra: <span id="tam"></span></legend><div class="seg"><button id="menor" aria-label="Diminuir a letra"><span style="font-size:16px">A</span></button><button id="maior" aria-label="Aumentar a letra"><span style="font-size:28px">A</span></button></div></fieldset>
+  <fieldset data-so="livro"><legend>Papel</legend><div class="seg tres" data-k="papel"><button data-v="0">Claro</button><button data-v="1">Sépia</button><button data-v="2">Escuro</button></div></fieldset>
+  <fieldset data-so="quadros"><legend>Sentido da leitura</legend><div class="seg" data-k="rtl"><button data-v="0">HQ, da esquerda</button><button data-v="1">Mangá, da direita</button></div></fieldset>
+  <fieldset data-so="quadros"><legend>Quadros largos</legend><div class="seg" data-k="partes"><button data-v="1">Em partes, letra maior</button><button data-v="0">Inteiros</button></div></fieldset>
+  <fieldset data-so="quadros" id="ftrad" class="so-app"><legend>Balões em inglês</legend><div class="seg" data-k="trad"><button data-v="0">Deixar</button><button data-v="1">Traduzir</button></div></fieldset>
+  <label class="rot" for="luz">Conforto noturno</label><input type="range" id="luz" min="0" max="60" step="5">
+  <label class="rot" for="pula">Ir para: <span id="alvo"></span></label><input type="range" id="pula" min="1" step="1">
+  <div class="dois"><button id="corrige" data-so="quadros">Corrigir quadros</button><button id="trocatema">Trocar tema</button></div><button class="abrepaz" hidden></button><button id="fecha">Continuar lendo</button>
+</dialog>
+<dialog id="temas" class="vidro"><h2>Tema</h2><p>“Da capa” usa as cores do que você está lendo.</p>
+  <div id="amostras" role="radiogroup" aria-label="Tema"></div>
+  <fieldset><legend>Vidro</legend><div class="seg" data-k="vidro"><button data-v="0">Transparente</button><button data-v="1">Sólido, mais leve</button></div></fieldset>
+  <fieldset id="fnet" hidden><legend>Capas e autores pela internet</legend><div class="seg" data-k="net"><button data-v="0">Desligado</button><button data-v="1">Ligado</button></div><p class="nota">Envia só o nome do arquivo de HQ ou EPUB para Open Library, AniList e Wikipédia. O arquivo não sai do celular.</p></fieldset>
+  <button class="abrepaz" hidden></button>
+  <button id="fechatemas">Pronto</button>
+</dialog>
+<dialog id="paz" class="vidro"><h2>Avisos durante a leitura</h2><p>Tudo volta ao normal quando você fecha a leitura ou sai do app.</p>
+  <div class="jeitos" role="radiogroup" aria-label="Avisos durante a leitura"></div>
+  <div id="lista" hidden></div>
+  <p id="pazfalta" role="status" hidden></p>
+  <button id="pazpede" hidden>Permitir no Android</button><button id="pazok">Pronto</button>
+</dialog>
+<dialog id="ficha" class="vidro"><div id="fcab"><img id="fimg" alt=""><div><h2 id="ftit"></h2><p id="fsub"></p></div></div>
+  <p id="fmsg" role="status" hidden></p><div id="opcoes"></div>
+  <button id="fbusca"></button><button id="foriginal">Voltar à capa original</button><button id="fesconde">Esconder da estante</button><button id="ffecha">Pronto</button>
+</dialog>
+<script src="arte.js"></script>
+<script src="detector.js"></script>
+<script src="texto.js"></script>
+<script src="tradutor.js"></script>
+<script src="temas.js"></script>
+<script src="capas.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

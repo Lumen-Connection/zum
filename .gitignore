@@ -1,0 +1,10 @@
+# Chave que assina o app: nunca publicar. Guarde uma cópia fora daqui.
+android/chave/
+*.jks
+*.apk
+*.idsig
+android/obra/
+prints/
+
+# Baixado e conferido por android/gera.sh
+android/traducao/transformers.web.min.js*

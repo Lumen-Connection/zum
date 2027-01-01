@@ -1,0 +1,50 @@
+# Zum
+
+Leitor de HQ, mangá e livro para Android, feito para ninguém precisar dar zoom. Um app Lumen Connection.
+
+![A estante da Zum em seis temas](docs/temas.png)
+
+## O que ele faz
+
+- **Um quadro por vez.** A página é dividida em quadros e cada um ocupa a tela. Quadros largos aparecem em partes, com a letra maior.
+- **Balão ampliado.** Toque numa fala para ler em letra grande. Falas em inglês podem ser traduzidas para o português, sem internet.
+- **Livro com letra grande.** PDF e EPUB viram texto corrido, no tamanho que você escolher.
+- **Acha seus arquivos sozinho.** CBZ, CBR, PDF e EPUB do celular aparecem na estante.
+- **Leitura sem interrupção.** Ao abrir uma HQ, os avisos ficam quietos. Dá para deixar passar só o essencial, escolher os apps ou calar tudo, inclusive ligações. Ao fechar, tudo volta ao normal.
+- **Onze temas em vidro.** O padrão usa as cores do que você está lendo.
+- **Capas pela internet, se você quiser.** Nasce desligado.
+
+## Privacidade
+
+Nenhum arquivo sai do celular. Não há conta nem rastreamento.
+
+- **Internet:** usada só pela busca de capas, depois que você liga. Vai apenas o nome do arquivo, para Open Library, AniList e Wikipédia.
+- **Não perturbe:** usado nos modos "Só o essencial" e "Silêncio total".
+- **Acesso a notificações:** usado só no modo "Eu escolho". O app vê de qual aplicativo o aviso veio e o adia. O título e o texto não são lidos ([Avisos.java](android/src/com/lumenconnection/zum/Avisos.java)).
+
+## Gerar o APK
+
+Precisa de Git Bash no Windows, JDK 17 e Android SDK com `build-tools 36.0.0` e `platform android-36`. Não usa Gradle.
+
+```bash
+ANDROID_HOME=D:/caminho/android-sdk bash android/gera.sh
+```
+
+Sai `Zum.apk` na raiz. Só a primeira vez precisa de internet, para baixar a biblioteca Transformers.js. Na primeira vez, o script cria a chave que assina o app em `android/chave/`, fora do repositório. Guarde uma cópia: sem ela, o celular recusa as próximas atualizações.
+
+`android/nativo.sh` recompila o leitor de CBR e só precisa rodar se `nativo/` ou `unrar/` mudar. Ele pede também o NDK.
+
+## Pastas
+
+| Pasta | O que tem |
+|---|---|
+| `leitor/` | A tela do app, em HTML, CSS e JavaScript puros |
+| `android/src/` | O app Android: estante, arquivos, avisos e busca de capas |
+| `android/traducao/` | Modelos de leitura de texto e de tradução que rodam no celular |
+| `android/unrar/`, `android/nativo/` | Leitura de CBR |
+
+## Licença
+
+[AGPL-3.0](LICENSE), com uma permissão adicional (seção 7): você pode combinar e distribuir este programa junto com o código do UnRAR, que tem licença própria.
+
+O CBR é lido com o UnRAR, de Alexander Roshal ([licença](android/unrar/license.txt)). Esse código não pode ser usado para recriar o algoritmo de compressão RAR. As licenças da tradução e das letras estão em [licencas.txt](android/traducao/licencas.txt) e [licenca-lexend.txt](android/licenca-lexend.txt).

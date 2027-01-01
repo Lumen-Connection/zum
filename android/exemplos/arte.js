@@ -1,0 +1,3 @@
+// Gerado: os exemplos já desenhados, para o app funcionar sem internet.
+const Arte = { livros: [{"id":"farol","titulo":"O último farol","tipo":"HQ","rtl":false,"j":0,"paginas":[0,0]},{"id":"entrega","titulo":"Entrega às três","tipo":"Mangá","rtl":true,"j":1,"paginas":[0,0]},{"id":"lighthouse","titulo":"The Last Lighthouse","tipo":"HQ em inglês","rtl":false,"j":2,"paginas":[0,0]}],
+  async pagina(l, i) { const m = new Image(); m.src = 'ex-' + l.j + '-' + i + '.png'; await m.decode(); const c = document.createElement('canvas'); c.width = m.width; c.height = m.height; c.getContext('2d', { willReadFrequently: true }).drawImage(m, 0, 0); return c; } };
