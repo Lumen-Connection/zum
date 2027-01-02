@@ -18,6 +18,6 @@ class Cbr {
   }
   static void tira(File f, File pasta, boolean[] quais) throws IOException {
     int n = tira(b(f), b(pasta), quais);
-    if (n < 0) throw new IOException("sem espaco");
+    if (n < 0) throw new Acervo.SemEspaco();
   }
 }

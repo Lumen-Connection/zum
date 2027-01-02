@@ -205,20 +205,31 @@ class Acervo {
     r.sort((a, b) -> natural(nomes[a], nomes[b]));
     return r;
   }
+  /** Não há onde guardar as páginas do CBR. */
+  static class SemEspaco extends IOException { SemEspaco() { super("sem espaço para abrir o CBR"); } }
   /** RAR não permite pular direto para uma página, então o CBR é aberto inteiro no cache. Ficam os 3 últimos. */
   private File[] abreCbr(String id, File f) throws IOException {
     File pai = new File(ctx.getCacheDir(), "cbr"), d = new File(pai, id), ok = new File(d, "pronto");
     String[] nomes = Cbr.nomes(f); List<Integer> ord = ordem(nomes);
-    if (!ok.exists()) {
-      apaga(d); if (!d.mkdirs()) throw new IOException("cache");
+    if (!inteiro(d, ok)) {
       boolean[] q = new boolean[nomes.length]; for (int i : ord) q[i] = true;
-      try { Cbr.tira(f, d, q); if (!ok.createNewFile()) throw new IOException("cache"); } catch (IOException e) { apaga(d); throw e; }
+      try { tira(f, d, ok, q); } catch (IOException e) { File[] outros = pai.listFiles(); if (outros != null) for (File o : outros) apaga(o); tira(f, d, ok, q); } // pode ter faltado espaço: os outros CBRs abertos saem e tenta de novo
     }
     ok.setLastModified(System.currentTimeMillis());
     File[] todos = pai.listFiles();
     if (todos != null) { Arrays.sort(todos, (a, b) -> Long.compare(new File(b, "pronto").lastModified(), new File(a, "pronto").lastModified())); for (int i = 3; i < todos.length; i++) apaga(todos[i]); }
     File[] r = new File[ord.size()]; for (int i = 0; i < r.length; i++) r[i] = new File(d, String.valueOf(ord.get(i)));
     return r;
+  }
+  /** O Android limpa o cache quando falta espaço e pode levar só as imagens: "pronto" diz quantas eram. */
+  private static boolean inteiro(File d, File ok) { String[] tem = d.list(); return tem != null && ok.length() == 4 && tem.length - 1 == numero(ok); }
+  private static int numero(File f) { try (DataInputStream in = new DataInputStream(new FileInputStream(f))) { return in.readInt(); } catch (IOException e) { return -1; } }
+  private static void tira(File f, File d, File ok, boolean[] q) throws IOException {
+    apaga(d); if (!d.mkdirs()) throw new SemEspaco();
+    try {
+      Cbr.tira(f, d, q); String[] tem = d.list(); if (tem == null || tem.length == 0) throw new IOException("CBR sem páginas: " + f.getName());
+      try (DataOutputStream o = new DataOutputStream(new FileOutputStream(ok))) { o.writeInt(tem.length); } catch (IOException e) { throw new SemEspaco(); }
+    } catch (IOException e) { apaga(d); throw e; }
   }
   private static void apaga(File d) { File[] fs = d.listFiles(); if (fs != null) for (File f : fs) f.delete(); d.delete(); }
   /** Página 2 antes da página 10. */
@@ -246,16 +257,23 @@ class Acervo {
     if (it.epub != null) throw new IOException("epub"); if (it.pdf) pdf = abrePdf(it.f); else if (it.rar) soltas = abreCbr(id, it.f); else { zip = abreZip(it.f); paginas = lista(zip); }
     aberto = id;
   }
-  private void fecha() { aberto = null; try { if (zip != null) zip.close(); } catch (IOException e) { } if (pdf != null) pdf.close(); zip = null; pdf = null; paginas = null; soltas = null; }
+  /** Esquece o arquivo antes de fechar: um PDF que falha ao fechar não pode impedir de abrir os outros. */
+  private void fecha() {
+    ZipFile z = zip; PdfRenderer p = pdf; aberto = null; zip = null; pdf = null; paginas = null; soltas = null;
+    try { if (z != null) z.close(); } catch (IOException e) { } try { if (p != null) p.close(); } catch (RuntimeException e) { android.util.Log.w("Zum", "fechar PDF", e); }
+  }
 
+  /** A página como está no arquivo: a imagem ainda fechada ou, no PDF, já desenhada. */
+  private Object pagina(String id, int i) throws IOException {
+    prepara(id); if (pdf != null) return desenha(pdf, i, 2400); return soltas != null ? java.nio.file.Files.readAllBytes(soltas[i].toPath()) : le(zip, paginas.get(i));
+  }
   /** A página aberta na memória. O limite de 2600 não pode mudar: as correções de quadro da pessoa estão nessa medida. */
   Bitmap mapa(String id, int i) throws IOException {
     byte[] b; InputStream ex = exemplo(id, i);
     if (ex != null) b = tudo(ex);
     else synchronized (trava) {
-      prepara(id);
-      if (pdf != null) return desenha(pdf, i, 2400);
-      b = soltas != null ? java.nio.file.Files.readAllBytes(soltas[i].toPath()) : le(zip, paginas.get(i));
+      Object r; try { r = pagina(id, i); } catch (IllegalStateException | java.nio.file.NoSuchFileException e) { fecha(); r = pagina(id, i); } // o arquivo aberto ficou inválido ou o cache foi limpo: abre de novo
+      if (r instanceof Bitmap) return (Bitmap) r; b = (byte[]) r;
     }
     Bitmap m;
     if (android.os.Build.VERSION.SDK_INT >= 28) m = android.graphics.ImageDecoder.decodeBitmap(android.graphics.ImageDecoder.createSource(java.nio.ByteBuffer.wrap(b)), (d, info, s) -> {

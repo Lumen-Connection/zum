@@ -95,7 +95,7 @@ class Leitor extends LinearLayout {
   private void vai(int i, double lugar) { alvo = null; vai(i, lugar, 0, i); }
   private void vai(int i, double lugar, int pulos, int pedida) {
     int eu = ++vez; if (texto) { vaiTexto(i, lugar, pulos, pedida, eu); return; } Obra x = o; Motor.Pagina ja = t.motor.pronta(x.id, i); if (ja != null) { chega(i, ja, lugar, pulos, pedida); return; }
-    t.faz(() -> { if (eu != vez) return; Motor.Pagina n = null; try { n = t.motor.pagina(x.id, i); } catch (Exception | OutOfMemoryError y) { android.util.Log.w("Zum", "página " + i, y); } Motor.Pagina r = n; t.runOnUiThread(() -> { if (eu != vez) return; if (r == null) pula(i, lugar, pulos, pedida, 5); else chega(i, r, lugar, pulos, pedida); }); });
+    t.faz(() -> { if (eu != vez) return; Motor.Pagina n = null; boolean cheio = false; try { n = t.motor.pagina(x.id, i); } catch (Exception | OutOfMemoryError y) { cheio = y instanceof Acervo.SemEspaco; android.util.Log.w("Zum", "página " + i, y); } Motor.Pagina r = n; boolean c = cheio; t.runOnUiThread(() -> { if (eu != vez) return; if (c) avisa("Falta espaço no celular para abrir este CBR. Libere espaço e tente de novo.", 7000); else if (r == null) pula(i, lugar, pulos, pedida, 5); else chega(i, r, lugar, pulos, pedida); }); });
   }
   /** Página estragada não pode travar a leitura. */
   private void pula(int i, double lugar, int pulos, int pedida, int max) { int j = i + (chegou && i < pag ? -1 : 1); if (pulos < max && j >= 0 && j < o.n) vai(j, lugar, pulos + 1, pedida); else avisa("Não consegui abrir: " + o.lugar(Math.min(o.n - 1, pedida)) + ".", 4200); }
